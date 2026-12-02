@@ -23,3 +23,9 @@ Tener ficha privada no implica haber importado el producto. Borradores y publica
 Migración `20261202132831_product_business_details_editing.sql`, solo desarrollo. Pruebas: `tests/productBusinessDetails.test.ts`, `tests/sql/product-business-details.sql` y regresión `tests/sql/inventory-import.sql`; fixtures SQL revertidos. Incluyen costo desconocido/cero, propiedad, reintentos, conflictos, SKU único, historial atómico y precio/stock intactos.
 
 Pendiente: costo congelado por venta/variante, costo de mercancía asignado a pedidos, utilidad estimada y movimientos de stock con motivo/actor. El costo actual no recalcula ventas históricas ni implica utilidad neta.
+
+## Verificación en navegador · 2 de diciembre de 2026
+
+Con sesión de vendedor en Preview se probó el producto inactivo «QA Cotización · prueba interna»: guardado de SKU, costo 40.50 MXN, condición y procedencia; persistencia tras recargar; costo cero y posteriormente costo sin registrar. Una segunda ventana con revisión anterior intentó guardar 20 MXN: se rechazó la edición y se conservó su borrador, sin sobrescribir el dato vigente.
+
+El historial mostró tres revisiones. El artículo terminó con costo sin registrar, condición sin especificar y umbral 3; conserva SKU `QA-BIZ-CONTROL-001` y una referencia marcada como prueba interna. Precio público 100 MXN, stock 3, estado inactivo y ausencia de enlace activo permanecieron iguales. Tampoco apareció como borrador importado. No se realizaron cobros ni envíos. La ventana auxiliar se cerró y el inventario quedó abierto para Diego.
