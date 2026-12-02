@@ -38,7 +38,7 @@ export async function GET(request: Request) {
       Array.from({ length: Math.ceil(ids.length / 100) }, (_, i) =>
         db
           .from("product_business_details")
-          .select("product_id,sku,unit_cost,condition,low_stock_threshold")
+          .select("product_id,sku,unit_cost,condition,low_stock_threshold,import_batch_id")
           .eq("seller_id", seller.value.id)
           .in("product_id", ids.slice(i * 100, (i + 1) * 100)),
       ),

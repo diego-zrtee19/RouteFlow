@@ -22,7 +22,7 @@ El trigger registra altas y cambios del stock **total por producto** desde la in
 
 El panel existente incorpora contactos vencidos/próximas 24 h, stock bajo y borradores importados. Usa el umbral del CSV cuando existe y 3 para productos anteriores. No envía mensajes automáticamente. Los avisos desaparecen al actualizar la fuente (fecha de contacto, existencias o publicación). Listas acotadas: 12 contactos, 12 productos por tipo; resumen de hasta 1000 productos con advertencia si puede ser parcial.
 
-Pendiente: edición de metadatos privados para productos anteriores, motivo/actor por movimiento y variante, importación de actualizaciones con comparación, XLSX nativo y costos de mercancía congelados por pedido para utilidad histórica. El costo actual no debe interpretarse como utilidad neta.
+La edición privada de costos, condición, procedencia y umbral para productos anteriores e importados está en [product-business-details.md](product-business-details.md). Pendiente: motivo/actor por movimiento y variante, importación de actualizaciones con comparación, XLSX nativo y costos de mercancía congelados por pedido para utilidad histórica. El costo actual no debe interpretarse como utilidad neta.
 
 ## Verificación
 

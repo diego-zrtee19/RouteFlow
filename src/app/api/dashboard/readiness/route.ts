@@ -66,7 +66,7 @@ export async function GET() {
         .limit(12),
       db
         .from("product_business_details")
-        .select("product_id,low_stock_threshold")
+        .select("product_id,low_stock_threshold,import_batch_id")
         .eq("seller_id", a.value.id)
         .order("product_id")
         .limit(1001),
@@ -75,7 +75,7 @@ export async function GET() {
       throw se || pe || ne || oe || ale || pending.error || followups.error || inventory.error;
     const imported = (inventory.data ?? []).slice(0, 1000);
     const drafts = (products ?? []).filter(
-      (p) => !p.is_active && imported.some((d) => d.product_id === p.id),
+      (p) => !p.is_active && imported.some((d) => d.import_batch_id && d.product_id === p.id),
     );
     const lowStock = (products ?? []).filter(
       (p) =>
@@ -172,20 +172,16 @@ export async function GET() {
             label: `Seguimiento pendiente: ${f.email}. Fecha: ${new Date(f.followup_at).toLocaleString("es-MX", { timeZone: "America/Mexico_City" })}`,
             href: `/dashboard/customers?search=${encodeURIComponent(f.email)}`,
           })),
-          ...lowStock
-            .slice(0, 12)
-            .map((p) => ({
-              id: `stock-${p.id}`,
-              label: `${p.title}: quedan ${p.stock} unidades`,
-              href: `/dashboard/products#product-${p.id}`,
-            })),
-          ...drafts
-            .slice(0, 12)
-            .map((p) => ({
-              id: `draft-${p.id}`,
-              label: `${p.title}: revisa el borrador importado antes de publicarlo`,
-              href: "/dashboard/products/import",
-            })),
+          ...lowStock.slice(0, 12).map((p) => ({
+            id: `stock-${p.id}`,
+            label: `${p.title}: quedan ${p.stock} unidades`,
+            href: `/dashboard/products#product-${p.id}`,
+          })),
+          ...drafts.slice(0, 12).map((p) => ({
+            id: `draft-${p.id}`,
+            label: `${p.title}: revisa el borrador importado antes de publicarlo`,
+            href: "/dashboard/products/import",
+          })),
         ],
         settlements: (orders ?? []).filter((o) => o.status === "COMPLETED"),
         emailDelivery:

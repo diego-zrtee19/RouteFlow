@@ -49,7 +49,9 @@ export async function GET() {
       await Promise.all([
         admin
           .from("products")
-          .select("*,product_variants(id,label,price,stock,is_active)")
+          .select(
+            "*,product_variants(id,label,price,stock,is_active),product_business_details(low_stock_threshold)",
+          )
           .eq("seller_id", auth.value.id)
           .order("created_at", { ascending: false }),
         admin
@@ -60,33 +62,40 @@ export async function GET() {
       ]);
 
     if (productError || linkError) throw productError || linkError;
-    return NextResponse.json({
-      links: (links ?? []).map((link) => ({
-        id: link.id,
-        publicId: link.public_id,
-        productId: link.product_id,
-        views: link.view_count,
-        active: link.status === "active",
-        createdAt: link.created_at,
-      })),
-      products: (products ?? []).map((product) => ({
-        id: product.id,
-        title: product.title,
-        description: product.description ?? "",
-        updatedAt: product.updated_at,
-        price: Number(product.price),
-        currency: product.currency,
-        images: product.images ?? [],
-        stock: product.stock,
-        catalogVisible: product.catalog_visible,
-        variants: product.product_variants ?? [],
-        weightKg: product.weight_kg === null ? null : Number(product.weight_kg),
-        dimensions: product.package_dimensions,
-        shippingPayer: product.shipping_payer,
-        isActive: product.is_active,
-        deliveryOptions: product.delivery_options ?? [],
-      })),
-    });
+    return NextResponse.json(
+      {
+        links: (links ?? []).map((link) => ({
+          id: link.id,
+          publicId: link.public_id,
+          productId: link.product_id,
+          views: link.view_count,
+          active: link.status === "active",
+          createdAt: link.created_at,
+        })),
+        products: (products ?? []).map((product) => ({
+          id: product.id,
+          title: product.title,
+          description: product.description ?? "",
+          updatedAt: product.updated_at,
+          price: Number(product.price),
+          currency: product.currency,
+          images: product.images ?? [],
+          stock: product.stock,
+          lowStockThreshold: Array.isArray(product.product_business_details)
+            ? (product.product_business_details[0]?.low_stock_threshold ?? 3)
+            : ((product.product_business_details as { low_stock_threshold?: number } | null)
+                ?.low_stock_threshold ?? 3),
+          catalogVisible: product.catalog_visible,
+          variants: product.product_variants ?? [],
+          weightKg: product.weight_kg === null ? null : Number(product.weight_kg),
+          dimensions: product.package_dimensions,
+          shippingPayer: product.shipping_payer,
+          isActive: product.is_active,
+          deliveryOptions: product.delivery_options ?? [],
+        })),
+      },
+      { headers: { "Cache-Control": "private, no-store" } },
+    );
   } catch (error) {
     return apiErrorResponse("INTERNAL_ERROR", "Could not load the catalog", 500, error);
   }

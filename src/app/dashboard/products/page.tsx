@@ -3,8 +3,9 @@
 import Image from "next/image";
 import { isTestProduct } from "@/domain/catalogExperience";
 import { ProductDetailsEditor } from "@/components/dashboard/ProductDetailsEditor";
+import { ProductBusinessEditor } from "@/components/dashboard/ProductBusinessEditor";
 import { StockEditor, VariantInventory } from "@/components/dashboard/VariantInventory";
-import { inventoryStatus, lowStockLimit } from "@/domain/inventoryStatus";
+import { inventoryStatus } from "@/domain/inventoryStatus";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
@@ -30,6 +31,7 @@ interface CatalogProduct {
   currency: string;
   images: string[];
   stock: number;
+  lowStockThreshold?: number;
   weightKg: number | null;
   dimensions?: { length: number; width: number; height: number } | null;
   shippingPayer?: "buyer" | "seller";
@@ -260,7 +262,7 @@ export default function ProductsPage() {
               >
                 <option value="all">Todos</option>
                 <option value="available">Disponibles</option>
-                <option value="low">Stock bajo (hasta {lowStockLimit})</option>
+                <option value="low">Stock bajo (según alerta del producto)</option>
                 <option value="empty">Sin unidades disponibles</option>
                 <option value="inactive">Inactivos</option>
               </select>
@@ -405,6 +407,7 @@ export default function ProductsPage() {
                         </Link>
                       </details>
                     )}
+                    <ProductBusinessEditor product={product} onSaved={refresh} />
                     <ProductDetailsEditor
                       key={`${product.id}:${product.updatedAt}`}
                       product={product}

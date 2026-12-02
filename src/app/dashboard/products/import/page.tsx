@@ -18,6 +18,7 @@ type Product = {
     unit_cost: number | null;
     condition: string;
     low_stock_threshold: number;
+    import_batch_id: string | null;
   } | null;
 };
 type History = {
@@ -277,13 +278,13 @@ function InventoryTools() {
         </p>
         {!loaded ? (
           <p role="status">Cargando inventario…</p>
-        ) : products.filter((p) => p.business).length === 0 ? (
+        ) : products.filter((p) => p.business?.import_batch_id).length === 0 ? (
           <p className="rounded-xl border border-line p-5 text-muted">
             Todavía no tienes artículos importados.
           </p>
         ) : (
           products
-            .filter((p) => p.business)
+            .filter((p) => p.business?.import_batch_id)
             .map((p) => (
               <article
                 key={p.id}
