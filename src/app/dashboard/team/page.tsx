@@ -144,6 +144,9 @@ function Team() {
       </Button>
       <section className="space-y-3">
         <h2 className="font-semibold">Miembros</h2>
+        {data && !data.members.length && (
+          <p className="text-sm text-muted">Tu tienda aún no tiene colaboradores.</p>
+        )}
         {data?.members.map((m) => (
           <article key={m.user_id} className="rounded-xl border border-line bg-white p-4">
             <p className="break-all text-sm">Identificador: {m.user_id}</p>
@@ -165,6 +168,9 @@ function Team() {
       </section>
       <section className="space-y-3">
         <h2 className="font-semibold">Invitaciones recientes</h2>
+        {data && !data.invites.length && (
+          <p className="text-sm text-muted">Aún no has invitado a nadie.</p>
+        )}
         {data?.invites.map((i) => (
           <article key={i.id} className="rounded-xl border border-line bg-white p-4">
             <p className="break-all">{i.email}</p>

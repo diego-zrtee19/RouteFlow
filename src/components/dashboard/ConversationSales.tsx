@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { conversationSaleProgress, type ConversationSale } from "@/domain/conversationSale";
 import type { CartLine } from "@/domain/catalogCart";
+import { ConversationPipeline } from "@/components/dashboard/ConversationPipeline";
 
 type Product = {
   id: string;
@@ -211,6 +212,9 @@ export function ConversationSales({
       aria-label={channel === "quotes" ? "Cotizaciones del negocio" : "Ventas de esta conversación"}
       className="border-t border-line bg-white p-4 space-y-4"
     >
+      {channel !== "quotes" && (
+        <ConversationPipeline key={`${channel}:${sender}`} channel={channel} sender={sender} />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="font-semibold text-ink">

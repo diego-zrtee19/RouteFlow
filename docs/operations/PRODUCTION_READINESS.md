@@ -1,5 +1,13 @@
 # Preparación de producción
 
+## Revisión del 2 de diciembre de 2026
+
+Los nuevos bloques de equipo, costo histórico, etapas comerciales y operación de devoluciones se aplicaron exclusivamente en **desarrollo**. No se copiaron migraciones ni datos a Production. El inventario de preparación local no valida la configuración guardada en Vercel: este checkout no tiene configuración completa de producción. Su preflight marca pendientes los ocho requisitos de entorno y el chequeo de respaldo no encuentra conexión de producción ni Docker disponible. No se creó un respaldo remoto ni se ensayó restauración. Las diez pruebas de herramientas pasaron con fixtures; no acreditan un respaldo real.
+
+Antes de autorizar clientes reales se requiere revisar el inventario de variables del entorno destino sin exponer valores, comparar migraciones instaladas, respaldar base y archivos, restaurar en un proyecto aislado y probar el recorrido con proveedores autorizados. Los estados históricos más abajo no sustituyen esta revisión actual. Los avisos INFO de RLS sin políticas pertenecen a tablas privadas de servidor; la revisión de desarrollo de esta ampliación no reportó WARN/ERROR de esos asesores.
+
+La formalización, representación adulta y acuerdos con proveedores se resolverán con apoyo responsable y asesoría contable/legal. El código no concede autorización para custodiar fondos ni confirma que el margen objetivo sea viable. Dominio/remitente verificado, autorización del modelo de pagos, cuentas de transporte y restricciones de Meta siguen necesitando evidencia externa. No activar pagos, mensajes comerciales o envíos reales para aparentar que estos pendientes están resueltos.
+
 ## Estado actualizado — 11 de octubre de 2026
 
 Las 12 alertas anteriores quedaron retiradas: Vitest 5.0.3, Tailwind 4.3.3,

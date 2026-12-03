@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { BrandMark } from "@/components/shared/BrandMark";
 type Membership = { seller_id: string; role: string; sellers: { store_name: string } | null };
 type Invite = {
   id: string;
@@ -26,12 +27,15 @@ function Portal() {
   const [role, setRole] = useState("support");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const requestSequence = useRef(0);
   async function load(sellerId = "") {
+    const sequence = ++requestSequence.current;
     const r = await fetch(
       "/api/team" + (sellerId ? "?sellerId=" + encodeURIComponent(sellerId) : ""),
       { cache: "no-store" },
     );
     const d = await r.json();
+    if (sequence !== requestSequence.current) return;
     if (!r.ok) {
       setTasks([]);
       throw Error(d.error?.message ?? "No se pudo cargar");
@@ -71,7 +75,8 @@ function Portal() {
   }
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-5 py-10">
-      <Link href="/" className="text-accent-700 font-semibold">
+      <Link href="/" className="inline-flex items-center gap-2 text-accent-700 font-semibold">
+        <BrandMark className="size-9" />
         RouteFlow
       </Link>
       <header>
@@ -107,6 +112,12 @@ function Portal() {
       </section>
       <section className="space-y-3">
         <h2 className="font-semibold">Tus equipos</h2>
+        {!members.length && (
+          <p className="text-sm text-muted">
+            Todavía no perteneces a un equipo. Cuando una tienda te invite, acepta arriba para
+            empezar.
+          </p>
+        )}
         {members.map((m) => (
           <Button
             variant="secondary"

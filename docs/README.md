@@ -18,6 +18,11 @@ Entrada vigente para mantener el MVP. El [README principal](../README.md) descri
 
 ## Operación e integraciones
 
+- [Equipo y accesos limitados](development/team-access.md).
+- [Costo histórico por venta](development/order-cost-snapshot.md).
+- [Etapas de conversación y conversión](development/conversation-pipeline.md).
+- [Reparto propio y recepción de devoluciones](development/order-operations.md).
+
 - [WhatsApp e Instagram: bandeja y ventas](development/whatsapp.md).
 
 - [Preparación de producción](operations/PRODUCTION_READINESS.md).

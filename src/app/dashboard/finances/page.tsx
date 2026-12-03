@@ -1,4 +1,5 @@
 "use client";
+import { OrderCostSummary } from "@/components/dashboard/OrderCostSummary";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
@@ -458,5 +459,14 @@ function Finances() {
 }
 export default function FinancesPage() {
   const { userId } = useAuth();
-  return <DashboardLayout>{userId && <Finances key={userId} />}</DashboardLayout>;
+  return (
+    <DashboardLayout>
+      {userId && (
+        <div key={userId}>
+          <OrderCostSummary />
+          <Finances />
+        </div>
+      )}
+    </DashboardLayout>
+  );
 }

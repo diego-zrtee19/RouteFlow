@@ -9,6 +9,7 @@ import Link from "next/link";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Card } from "@/components/ui/Card";
 import { OrderMoney } from "@/components/dashboard/OrderMoney";
+import { OrderOperations } from "@/components/dashboard/OrderOperations";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { OrderStatusBadge, PaymentStatusBadge, ShipmentStatusBadge } from "@/components/ui/Badge";
 import { ArrowLeft, Truck, ExternalLink, ShieldCheck, RotateCcw } from "lucide-react";
@@ -393,6 +394,7 @@ export default function OrderDetailPage() {
               ))}
             </Card>
 
+            <OrderOperations key={order.id} orderId={order.id} />
             <Card className="p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-lg font-semibold text-slate-900">
