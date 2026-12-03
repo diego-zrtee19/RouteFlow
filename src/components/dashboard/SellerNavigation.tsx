@@ -17,6 +17,7 @@ const secondary = [
   { label: "Resultados", href: "/dashboard/analytics" },
   { label: "Casos de ayuda", href: "/dashboard/disputes" },
   { label: "Ajustes", href: "/dashboard/settings" },
+  { label: "Equipo y accesos", href: "/dashboard/team" },
   { label: "Pruebas con usuarios", href: "/dashboard/piloto" },
   { label: "Centro de ayuda", href: "/help" },
 ];
