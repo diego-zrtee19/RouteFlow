@@ -480,8 +480,8 @@ function Operations({ orderId }: { orderId: string }) {
               </article>
             ))}
             <p className="text-xs text-muted">
-              Últimos 50 casos. Reponer exige recepción, inspección y reserva previa confirmada. Los
-              reintentos no deben sumar stock nuevamente.
+              Últimos 50 casos. Revisa físicamente los artículos antes de reponerlos. La mercancía
+              dañada puede recibirse sin volver a ponerla a la venta.
             </p>
           </section>
           {!!data.activity.length && (

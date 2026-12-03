@@ -13,6 +13,8 @@ Entrada vigente para mantener el MVP. El [README principal](../README.md) descri
 
 ## Revisiones recientes
 
+- [Integración de equipo, finanzas, operación y conversaciones — 3 de diciembre](development/operating-integration-2026-12-03.md).
+
 - [Auditoría y correcciones verificadas](development/system-audit-2026-11-01.md).
 - [Sistema visual compartido](development/visual-system.md).
 

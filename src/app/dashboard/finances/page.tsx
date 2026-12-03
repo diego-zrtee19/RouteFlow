@@ -158,6 +158,7 @@ function Finances() {
           no libera fondos ni cambia inventario.
         </p>
       </header>
+      <OrderCostSummary />
       <div className="mb-6 flex flex-wrap items-end gap-3">
         <label>
           Mes del registro (UTC)
@@ -459,14 +460,5 @@ function Finances() {
 }
 export default function FinancesPage() {
   const { userId } = useAuth();
-  return (
-    <DashboardLayout>
-      {userId && (
-        <div key={userId}>
-          <OrderCostSummary />
-          <Finances />
-        </div>
-      )}
-    </DashboardLayout>
-  );
+  return <DashboardLayout>{userId && <Finances key={userId} />}</DashboardLayout>;
 }

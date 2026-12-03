@@ -66,3 +66,10 @@ Los informes fechados de `docs/` conservan decisiones y evidencias de sesiones a
 ## Navegación del vendedor
 
 `SellerNavigation.tsx` define Vender, Pedidos y Mi tienda, con Más para herramientas secundarias. `DashboardLayout.tsx` conserva la identidad y el shell. Productos y enlaces son pestañas de la misma zona de venta; sus URL existentes siguen válidas. Los colores y estados compartidos están en `globals.css` y `components/ui/Button.tsx`.
+
+## Extensión operativa del negocio
+
+Las API `dashboard/team`, `dashboard/order-costs`, `dashboard/order-operations` y `dashboard/conversation-pipeline` mantienen el propietario estricto de `requireSeller`. El portal `/equipo` usa `/api/team` con permisos de miembro explícitos, sin convertir a un colaborador en propietario.
+
+Reglas de entrada: `domain/orderOperations.ts` y `domain/conversationPipeline.ts`. Las escrituras críticas y sus historiales viven en RPC versionadas de `supabase/migrations`, con bloqueo/revisión y permisos exclusivos del servidor. Los componentes `OrderOperations`, `OrderCostSummary` y `ConversationPipeline` presentan esos contratos dentro de las páginas existentes. No se trasladan costos privados a DTO públicos ni se cambian pagos desde la etapa comercial o una nota de recepción. [Alcance y pruebas](operating-integration-2026-12-03.md).
+
