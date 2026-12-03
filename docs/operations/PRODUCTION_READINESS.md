@@ -8,6 +8,8 @@ Antes de autorizar clientes reales se requiere revisar el inventario de variable
 
 La formalización, representación adulta y acuerdos con proveedores se resolverán con apoyo responsable y asesoría contable/legal. El código no concede autorización para custodiar fondos ni confirma que el margen objetivo sea viable. Dominio/remitente verificado, autorización del modelo de pagos, cuentas de transporte y restricciones de Meta siguen necesitando evidencia externa. No activar pagos, mensajes comerciales o envíos reales para aparentar que estos pendientes están resueltos.
 
+`production:verify:database` ahora comprueba 16 tablas privadas seleccionadas, incluidas las nuevas de equipo, tareas, costos, conversaciones y devoluciones. Una tabla ausente del servidor o una tabla privada legible públicamente, aunque esté vacía, impide aprobar la comprobación. El reporte enumera cuáles se revisaron; no representa una auditoría de todas las tablas ni una restauración. Trece pruebas locales de las herramientas pasaron con fixtures, incluidas estas protecciones. Este cambio del verificador no ejecutó consultas contra Production.
+
 ## Estado actualizado — 11 de octubre de 2026
 
 Las 12 alertas anteriores quedaron retiradas: Vitest 5.0.3, Tailwind 4.3.3,
