@@ -82,12 +82,24 @@ async function verifyServices(env, request = fetch) {
     }
     throw Object.assign(new Error(), { code: "DOMAIN_NOT_FOUND" });
   });
+  await run(
+    "Clerk: instancia de producción",
+    env.CLERK_SECRET_KEY?.startsWith("sk_live_") &&
+      env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY?.startsWith("pk_live_"),
+    async () => {
+      const instance = await json("https://api.clerk.com/v1/instance", {
+        headers: { Authorization: `Bearer ${env.CLERK_SECRET_KEY}` },
+      });
+      if (instance.environment_type !== "production")
+        throw Object.assign(new Error(), { code: "CLERK_PRODUCTION_INSTANCE_REQUIRED" });
+    },
+  );
   return {
     checkedAt: new Date().toISOString(),
     checks,
     ready: checks.every((check) => check.status === "VERIFIED"),
     limitations: [
-      "No valida entrega de correo, tarifas/etiquetas FedEx, Connect ni webhooks LIVE.",
+      "No valida entrega de correo, tarifas/etiquetas FedEx, Connect, webhooks LIVE ni el acceso completo con Clerk.",
     ],
   };
 }

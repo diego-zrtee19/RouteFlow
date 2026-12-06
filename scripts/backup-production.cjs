@@ -48,7 +48,17 @@ for (const [name, flags] of [
 ]) {
   const file = path.join(directory, name);
   // Credentials stay out of output; use the official CLI, requiring Docker's pg_dump runtime.
-  const args = ["--yes", "supabase", "db", "dump", "--db-url", url, "--file", file, ...flags];
+  // Pin the reviewed CLI; v3 uses --remote rather than the removed --db-url flag.
+  const args = [
+    "--yes",
+    "supabase@3.3.0",
+    "db",
+    "dump",
+    `--remote=${url}`,
+    "--file",
+    file,
+    ...flags,
+  ];
   const npxCli = path.join(
     path.dirname(process.execPath),
     "node_modules",

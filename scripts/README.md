@@ -29,5 +29,6 @@ Los comandos `format:check`, `lint`, `typecheck`, `test`, `test:cache` y `test:s
 - `provision-operations-vault.cjs`: configuración de operación y secretos; requiere revisión del destino.
 - `production-preflight.cjs`, `verify-production-database.cjs`, `verify-production-services.cjs`: inspecciones del entorno configurado; no equivalen a aprobación comercial.
 - `backup-production.cjs`: crea respaldos privados; necesita credenciales y almacenamiento apropiados. Usa la documentación de operación y comprueba la restauración aparte.
+- `backup-storage.cjs`: respalda fotos, etiquetas y evidencias mediante lectura de Storage. Usa `production:backup:storage` y `production:backup:storage:verify -- CARPETA`. Conserva archivos bajo nombres locales calculados, hashes y manifiesto; verifica el inventario antes y después. No crea enlaces públicos, no modifica objetos remotos y no demuestra restauración ni respaldo SQL. Los límites de descarga requieren un proceso por lotes si se superan.
 
 Para archivos `.ts`, usa un ejecutor TypeScript compatible que hayas instalado conscientemente; no se descargan herramientas automáticamente como parte del arranque normal. Ningún script remoto forma parte de `npm run dev` o de `npm run check`.

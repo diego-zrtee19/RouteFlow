@@ -51,3 +51,34 @@ test("sandbox endpoint does not receive production FedEx credentials", async () 
   );
   assert.equal(report.checks[1].status, "PENDING");
 });
+test("Clerk TEST or mismatched key environments do not make a provider call", async () => {
+  for (const env of [
+    { CLERK_SECRET_KEY: "sk_test_fixture", NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fixture" },
+    { CLERK_SECRET_KEY: "sk_live_fixture", NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_test_fixture" },
+  ]) {
+    const result = await verifyServices(env, () => {
+      throw Error("Unexpected network");
+    });
+    assert.equal(result.checks.find((c) => c.name.startsWith("Clerk:")).status, "PENDING");
+  }
+});
+test("Clerk authentication must identify a production instance and never changes its settings", async () => {
+  const env = {
+    CLERK_SECRET_KEY: "sk_live_fixture",
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_live_fixture",
+  };
+  const methods = [];
+  for (const environment_type of ["development", "production"]) {
+    const result = await verifyServices(env, async (url, options) => {
+      assert.equal(url, "https://api.clerk.com/v1/instance");
+      methods.push(options.method || "GET");
+      return { ok: true, json: async () => ({ environment_type }) };
+    });
+    assert.equal(
+      result.checks.find((c) => c.name.startsWith("Clerk:")).status,
+      environment_type === "production" ? "VERIFIED" : "FAILED",
+    );
+    assert.ok(!JSON.stringify(result).includes(env.CLERK_SECRET_KEY));
+  }
+  assert.deepEqual(methods, ["GET", "GET"]);
+});
