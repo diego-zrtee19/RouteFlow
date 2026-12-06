@@ -25,11 +25,28 @@ export function parsePipeline(value: unknown) {
     Number(b.revision) < 0
   )
     return null;
+  const extended = Object.hasOwn(b, "assignedTo") || Object.hasOwn(b, "followUpAt");
+  if (
+    extended &&
+    ((b.assignedTo !== null &&
+      (typeof b.assignedTo !== "string" || !/^user_[A-Za-z0-9]{1,150}$/.test(b.assignedTo))) ||
+      (b.followUpAt !== null &&
+        (typeof b.followUpAt !== "string" ||
+          b.followUpAt.length > 64 ||
+          !Number.isFinite(Date.parse(b.followUpAt)))))
+  )
+    return null;
   return {
     channel: b.channel as "instagram" | "whatsapp",
     sender: b.sender as string,
     stage: b.stage as keyof typeof conversationStages,
     note: b.note.trim(),
     revision: Number(b.revision),
+    ...(extended
+      ? {
+          assignedTo: b.assignedTo as string | null,
+          followUpAt: b.followUpAt === null ? null : new Date(b.followUpAt as string).toISOString(),
+        }
+      : {}),
   };
 }

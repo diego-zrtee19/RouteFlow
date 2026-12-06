@@ -4,6 +4,7 @@ import { CommerceHeader } from "@/components/shared/CommerceHeader";
 import { DisputeManager } from "@/components/shared/DisputeManager";
 import React, { useCallback, useEffect, useState } from "react";
 import { DeliveryArrangement } from "@/components/shared/DeliveryArrangement";
+import { BuyerAfterSales } from "@/components/shared/BuyerAfterSales";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { CheckCircle2, Truck, ShieldAlert } from "lucide-react";
@@ -266,6 +267,7 @@ export default function PublicOrderTrackingPage() {
 
         <p className="text-sm text-slate-500">RouteFlow Tracking · Order {order.orderNumber}</p>
         <BuyerReceipt order={order} />
+        <BuyerAfterSales orderId={order.id} token={buyerToken} sessionId={sessionId} />
         {order.deliveryMethod !== "shipping" && (
           <DeliveryArrangement
             orderId={order.id}

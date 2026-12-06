@@ -15,7 +15,7 @@ BEGIN
  BEGIN
   PERFORM public.set_conversation_stage(s,'other-user','instagram',c,'123456',1,'lost','Attack');
   RAISE EXCEPTION 'Wrong owner accepted';
- EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'Owner required' THEN RAISE; END IF; END;
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT IN('Owner required','Store permission required') THEN RAISE; END IF; END;
  BEGIN
   PERFORM public.set_conversation_stage(s,actor,'instagram',c,'999999',0,'lost','Missing thread');
   RAISE EXCEPTION 'Invented thread accepted';

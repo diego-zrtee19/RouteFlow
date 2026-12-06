@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useWorkspaceJson, useStoreWorkspace } from "@/components/shared/StoreWorkspace";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { conversationSaleProgress, type ConversationSale } from "@/domain/conversationSale";
 import type { CartLine } from "@/domain/catalogCart";
@@ -35,12 +36,6 @@ export type ConversationSaleDraft = { quantities: Record<string, number>; client
 export const emptySaleDraft: ConversationSaleDraft = { quantities: {} };
 const money = (amount: number, currency: string) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency }).format(amount);
-async function json<T>(url: string, options?: RequestInit): Promise<T> {
-  const response = await fetch(url, { cache: "no-store", ...options });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message ?? "No se pudo completar la operación");
-  return data;
-}
 
 export function ConversationSales({
   channel = "instagram",
@@ -57,6 +52,9 @@ export function ConversationSales({
   onCompose: (sale: ConversationSale) => void;
   composeDisabled?: boolean;
 }) {
+  const json = useWorkspaceJson();
+  const workspace = useStoreWorkspace();
+  const canManage = !workspace || workspace.permissions.includes("sales.manage");
   const endpoint = `/api/dashboard/${channel}/sales`;
   const [products, setProducts] = useState<Product[]>([]);
   const [sales, setSales] = useState<ConversationSale[]>([]);
@@ -78,9 +76,9 @@ export function ConversationSales({
           json<{ sales: ConversationSale[] }>(`${endpoint}?sender=${sender}`, {
             signal: controller.signal,
           }),
-          json<{ products: Product[] }>("/api/dashboard/catalog", {
-            signal: controller.signal,
-          }),
+          canManage
+            ? json<{ products: Product[] }>("/api/dashboard/catalog", { signal: controller.signal })
+            : Promise.resolve({ products: [] }),
         ]);
         if (!controller.signal.aborted) {
           if (saleResult.status === "fulfilled") {
@@ -116,7 +114,7 @@ export function ConversationSales({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [sender, refresh, endpoint]);
+  }, [sender, refresh, endpoint, json, canManage]);
   const options = products
     .filter((p) => p.isActive)
     .flatMap<ProductOption>((p) =>
@@ -250,115 +248,117 @@ export function ConversationSales({
           {notice}
         </p>
       )}
-      <details className="rounded-xl border border-line p-3">
-        <summary className="cursor-pointer min-h-9 text-sm font-semibold text-accent-700">
-          Seleccionar productos y preparar enlace
-        </summary>
-        <div className="mt-3 space-y-3">
-          <label className="block text-xs font-medium">
-            Buscar en tu inventario
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nombre del producto o variante"
-              className="mt-1 w-full rounded-lg border border-line p-2.5 text-sm"
-            />
-          </label>
-          <div className="max-h-56 overflow-y-auto space-y-2">
-            {filtered.slice(0, 80).map((p) => (
-              <div key={p.key} className="rounded-lg border border-line p-3">
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={(draft.quantities[p.key] ?? 0) > 0}
-                    disabled={busy || (p.stock < 1 && !(draft.quantities[p.key] > 0))}
-                    onChange={(e) => quantity(p.key, e.target.checked ? 1 : 0)}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium break-words">{p.title}</span>
-                    <span className="text-xs text-muted">
-                      {money(p.price, p.currency)} ·{" "}
-                      {p.stock > 0 ? `${p.stock} disponibles` : "Sin existencias"}
-                    </span>
-                  </span>
-                </label>
-                {(draft.quantities[p.key] ?? 0) > 0 && (
-                  <label className="mt-2 flex items-center justify-between gap-2 text-xs">
-                    Cantidad
+      {canManage && (
+        <details className="rounded-xl border border-line p-3">
+          <summary className="cursor-pointer min-h-9 text-sm font-semibold text-accent-700">
+            Seleccionar productos y preparar enlace
+          </summary>
+          <div className="mt-3 space-y-3">
+            <label className="block text-xs font-medium">
+              Buscar en tu inventario
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Nombre del producto o variante"
+                className="mt-1 w-full rounded-lg border border-line p-2.5 text-sm"
+              />
+            </label>
+            <div className="max-h-56 overflow-y-auto space-y-2">
+              {filtered.slice(0, 80).map((p) => (
+                <div key={p.key} className="rounded-lg border border-line p-3">
+                  <label className="flex items-start gap-2 text-sm">
                     <input
-                      type="number"
-                      min={1}
-                      max={Math.min(20, p.stock)}
-                      value={draft.quantities[p.key]}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const n = Number(e.target.value);
-                        if (Number.isInteger(n) && n >= 1 && n <= Math.min(20, p.stock))
-                          quantity(p.key, n);
-                      }}
-                      className="w-20 rounded-lg border border-line p-2"
+                      type="checkbox"
+                      className="mt-1"
+                      checked={(draft.quantities[p.key] ?? 0) > 0}
+                      disabled={busy || (p.stock < 1 && !(draft.quantities[p.key] > 0))}
+                      onChange={(e) => quantity(p.key, e.target.checked ? 1 : 0)}
                     />
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-medium break-words">{p.title}</span>
+                      <span className="text-xs text-muted">
+                        {money(p.price, p.currency)} ·{" "}
+                        {p.stock > 0 ? `${p.stock} disponibles` : "Sin existencias"}
+                      </span>
+                    </span>
                   </label>
-                )}
-              </div>
-            ))}
-            {filtered.length > 80 && (
-              <p className="text-xs text-muted">Usa la búsqueda para ver más productos.</p>
-            )}
-            {!filtered.length && (
-              <p className="text-sm text-muted">
-                {products.length
-                  ? "Sin coincidencias."
-                  : "Agrega productos a tu inventario para preparar una compra."}
+                  {(draft.quantities[p.key] ?? 0) > 0 && (
+                    <label className="mt-2 flex items-center justify-between gap-2 text-xs">
+                      Cantidad
+                      <input
+                        type="number"
+                        min={1}
+                        max={Math.min(20, p.stock)}
+                        value={draft.quantities[p.key]}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          if (Number.isInteger(n) && n >= 1 && n <= Math.min(20, p.stock))
+                            quantity(p.key, n);
+                        }}
+                        className="w-20 rounded-lg border border-line p-2"
+                      />
+                    </label>
+                  )}
+                </div>
+              ))}
+              {filtered.length > 80 && (
+                <p className="text-xs text-muted">Usa la búsqueda para ver más productos.</p>
+              )}
+              {!filtered.length && (
+                <p className="text-sm text-muted">
+                  {products.length
+                    ? "Sin coincidencias."
+                    : "Agrega productos a tu inventario para preparar una compra."}
+                </p>
+              )}
+            </div>
+            {selected.length > 0 && (
+              <p className="text-sm font-medium">
+                {selected.length} artículos seleccionados ·{" "}
+                {selected.reduce((sum, p) => sum + draft.quantities[p.key], 0)} unidades
               </p>
             )}
-          </div>
-          {selected.length > 0 && (
-            <p className="text-sm font-medium">
-              {selected.length} artículos seleccionados ·{" "}
-              {selected.reduce((sum, p) => sum + draft.quantities[p.key], 0)} unidades
-            </p>
-          )}
-          {unavailable.length > 0 && (
-            <p role="alert" className="text-sm text-rose-700">
-              Hay artículos seleccionados sin existencias suficientes.{" "}
-              <button
-                className="underline"
-                onClick={() =>
-                  updateDraft((current) => ({
-                    quantities: Object.fromEntries(
-                      Object.entries(current.quantities).filter(
-                        ([key]) => !unavailable.some(([bad]) => bad === key),
+            {unavailable.length > 0 && (
+              <p role="alert" className="text-sm text-rose-700">
+                Hay artículos seleccionados sin existencias suficientes.{" "}
+                <button
+                  className="underline"
+                  onClick={() =>
+                    updateDraft((current) => ({
+                      quantities: Object.fromEntries(
+                        Object.entries(current.quantities).filter(
+                          ([key]) => !unavailable.some(([bad]) => bad === key),
+                        ),
                       ),
-                    ),
-                  }))
-                }
-              >
-                Quitarlos de la selección
-              </button>
+                    }))
+                  }
+                >
+                  Quitarlos de la selección
+                </button>
+              </p>
+            )}
+            <Button
+              size="sm"
+              isLoading={busy}
+              disabled={
+                !selected.length ||
+                !!inventoryError ||
+                unavailable.length > 0 ||
+                selected.length > 20 ||
+                selected.reduce((sum, p) => sum + draft.quantities[p.key], 0) > 50
+              }
+              onClick={prepare}
+            >
+              Preparar enlace de compra
+            </Button>
+            <p className="text-xs text-muted">
+              El comprador confirma sus datos y entrega. El precio se valida de nuevo y el
+              inventario se reserva al iniciar el pago.
             </p>
-          )}
-          <Button
-            size="sm"
-            isLoading={busy}
-            disabled={
-              !selected.length ||
-              !!inventoryError ||
-              unavailable.length > 0 ||
-              selected.length > 20 ||
-              selected.reduce((sum, p) => sum + draft.quantities[p.key], 0) > 50
-            }
-            onClick={prepare}
-          >
-            Preparar enlace de compra
-          </Button>
-          <p className="text-xs text-muted">
-            El comprador confirma sus datos y entrega. El precio se valida de nuevo y el inventario
-            se reserva al iniciar el pago.
-          </p>
-        </div>
-      </details>
+          </div>
+        </details>
+      )}
       {loading && (
         <p role="status" className="text-sm text-muted">
           Consultando compras…
@@ -407,16 +407,31 @@ export function ConversationSales({
                 {sale.order.trackingNumber && (
                   <p className="text-sm">Rastreo: {sale.order.trackingNumber}</p>
                 )}
-                <Link
-                  href={
-                    channel === "quotes"
-                      ? `/dashboard/orders/${sale.order.id}`
-                      : `/dashboard/orders/${sale.order.id}?instagram=${encodeURIComponent(sender)}${channel === "whatsapp" ? "&channel=whatsapp" : ""}`
-                  }
-                  className={buttonStyles({ size: "sm" })}
-                >
-                  {progress.action}
-                </Link>
+                {workspace && !workspace.permissions.includes("orders.read") ? (
+                  <p className="text-sm text-muted">
+                    Consulta la entrega con el responsable del pedido.
+                  </p>
+                ) : workspace ? (
+                  <a
+                    href={`/equipo?sellerId=${encodeURIComponent(workspace.sellerId)}&orderId=${encodeURIComponent(sale.order.id)}`}
+                    className={buttonStyles({ size: "sm" })}
+                  >
+                    {workspace.permissions.includes("orders.read")
+                      ? progress.action
+                      : "Consultar con el responsable del pedido"}
+                  </a>
+                ) : (
+                  <Link
+                    href={
+                      channel === "quotes"
+                        ? `/dashboard/orders/${sale.order.id}`
+                        : `/dashboard/orders/${sale.order.id}?instagram=${encodeURIComponent(sender)}${channel === "whatsapp" ? "&channel=whatsapp" : ""}`
+                    }
+                    className={buttonStyles({ size: "sm" })}
+                  >
+                    {progress.action}
+                  </Link>
+                )}
               </div>
             ) : active ? (
               <>
@@ -429,7 +444,12 @@ export function ConversationSales({
                   <Button size="sm" variant="secondary" onClick={() => copy(sale)}>
                     Copiar enlace
                   </Button>
-                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => cancel(sale)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy || !canManage}
+                    onClick={() => cancel(sale)}
+                  >
                     Desactivar
                   </Button>
                 </div>

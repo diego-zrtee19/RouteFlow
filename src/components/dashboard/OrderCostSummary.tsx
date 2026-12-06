@@ -12,7 +12,54 @@ type Row = {
   refunded: boolean;
   cost: number | null;
   capturedAt: string | null;
+  processorCost?: { fee: number; currency: string; payer: string; testMode: boolean } | null;
 };
+function ProcessorCost({ orderId, initial }: { orderId: string; initial: Row["processorCost"] }) {
+  const [cost, setCost] = useState(initial ?? null),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <div className="mt-2 space-y-2">
+      {cost && (
+        <p className="text-xs text-muted">
+          Costo original del cargo en Stripe: {cost.fee.toFixed(2)} {cost.currency} · cubierto por
+          RouteFlow · {cost.testMode ? "TEST" : "LIVE"}. No se descuenta nuevamente al vendedor. No
+          incluye otras cuotas o ajustes del proveedor.
+        </p>
+      )}
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError("");
+          try {
+            const r = await fetch("/api/dashboard/processor-cost", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ orderId }),
+            });
+            const d = await r.json();
+            if (!r.ok) throw Error(d.error?.message ?? "No se pudo consultar");
+            setCost(d);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : "No se pudo consultar");
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Consultando Stripe…" : "Consultar costo del cargo en Stripe"}
+      </Button>
+      {error && (
+        <p role="alert" className="text-xs">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 export function OrderCostSummary() {
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState("");
@@ -77,6 +124,7 @@ export function OrderCostSummary() {
                 ? "Sin costo histórico completo"
                 : `${o.cost.toFixed(2)} ${o.currency}`}
             </p>
+            <ProcessorCost orderId={o.id} initial={o.processorCost} />
             {o.refunded ? (
               <p className="text-sm text-muted">
                 Con reembolso total o parcial: revisa los movimientos; no se estima resultado de

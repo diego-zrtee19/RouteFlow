@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { Button } from "@/components/ui/Button";
+import { VariantCosts } from "@/components/dashboard/VariantCosts";
 import {
   conditionLabels,
   parseBusinessDetails,
@@ -317,6 +318,7 @@ function BusinessEditor({ product, onSaved }: { product: Product; onSaved?: () =
           </details>
         </form>
       )}
+      {open && <VariantCosts productId={product.id} currency={product.currency} />}
     </details>
   );
 }

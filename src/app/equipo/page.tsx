@@ -1,13 +1,21 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { BrandMark } from "@/components/shared/BrandMark";
-type Membership = { seller_id: string; role: string; sellers: { store_name: string } | null };
+import { TeamWorkspace } from "@/components/dashboard/TeamWorkspace";
+import { teamPermissions, type TeamPermission } from "@/domain/teamPermissions";
+type Membership = {
+  seller_id: string;
+  role: string;
+  permissions: TeamPermission[];
+  sellers: { store_name: string } | null;
+};
 type Invite = {
   id: string;
   role: string;
+  permissions: TeamPermission[];
   expires_at: string;
   sellers: { store_name: string } | null;
 };
@@ -18,6 +26,7 @@ type Task = {
   due_at: string | null;
   revision: number;
   done: boolean;
+  canComplete: boolean;
 };
 function Portal() {
   const [members, setMembers] = useState<Membership[]>([]);
@@ -25,33 +34,53 @@ function Portal() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selected, setSelected] = useState("");
   const [role, setRole] = useState("support");
+  const [permissions, setPermissions] = useState<TeamPermission[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const requestSequence = useRef(0);
-  async function load(sellerId = "") {
-    const sequence = ++requestSequence.current;
-    const r = await fetch(
-      "/api/team" + (sellerId ? "?sellerId=" + encodeURIComponent(sellerId) : ""),
-      { cache: "no-store" },
-    );
-    const d = await r.json();
-    if (sequence !== requestSequence.current) return;
-    if (!r.ok) {
-      setTasks([]);
-      throw Error(d.error?.message ?? "No se pudo cargar");
-    }
-    if (sellerId) {
-      setTasks(d.tasks);
-      setRole(d.role);
-      setSelected(sellerId);
-    } else {
-      setMembers(d.members);
-      setInvites(d.invites);
-    }
-  }
+  const load = useCallback(
+    async function loadStore(sellerId = "") {
+      const sequence = ++requestSequence.current;
+      const r = await fetch(
+        "/api/team" + (sellerId ? "?sellerId=" + encodeURIComponent(sellerId) : ""),
+        { cache: "no-store" },
+      );
+      const d = await r.json();
+      if (sequence !== requestSequence.current) return;
+      if (!r.ok) {
+        setTasks([]);
+        if (sellerId) {
+          setSelected("");
+          setPermissions([]);
+        }
+        throw Error(d.error?.message ?? "No se pudo cargar");
+      }
+      if (sellerId) {
+        setTasks(d.tasks);
+        setRole(d.role);
+        setPermissions(d.permissions ?? []);
+        setSelected(sellerId);
+      } else {
+        setMembers(d.members);
+        setInvites(d.invites);
+        const requested = new URL(window.location.href).searchParams.get("sellerId");
+        if (!selected && requested && d.members.some((m: Membership) => m.seller_id === requested))
+          await loadStore(requested);
+      }
+    },
+    [selected],
+  );
   useEffect(() => {
     void load().catch((e) => setError(e.message));
-  }, []);
+  }, [load]);
+  useEffect(() => {
+    if (!selected) return;
+    const interval = window.setInterval(() => {
+      if (document.visibilityState !== "hidden")
+        void load(selected).catch((e) => setError(e.message));
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [selected, load]);
   async function act(body: Record<string, unknown>) {
     if (busy) return;
     setBusy(true);
@@ -99,6 +128,9 @@ function Portal() {
               {i.sellers?.store_name ?? "Tienda"} ·{" "}
               {i.role === "operations" ? "Operar tareas" : "Consultar tareas"}
             </p>
+            <p className="mt-2 text-sm text-muted">
+              {i.permissions.map((p) => teamPermissions[p]).join(" · ") || "Solo tareas"}
+            </p>
             <Button disabled={busy} onClick={() => void act({ action: "accept", inviteId: i.id })}>
               Aceptar invitación
             </Button>
@@ -143,6 +175,7 @@ function Portal() {
           Actualizar
         </Button>
       </section>
+      {selected && <TeamWorkspace key={selected} sellerId={selected} permissions={permissions} />}
       {selected && (
         <section className="space-y-3">
           <h2 className="font-semibold">
@@ -158,7 +191,7 @@ function Portal() {
               {t.due_at && (
                 <p className="text-sm text-muted">{new Date(t.due_at).toLocaleString("es-MX")}</p>
               )}
-              {role === "operations" && (
+              {t.canComplete && (
                 <Button
                   variant="secondary"
                   disabled={busy}

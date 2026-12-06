@@ -9,6 +9,7 @@ import {
   type SetStateAction,
 } from "react";
 import Link from "next/link";
+import { useWorkspaceJson } from "@/components/shared/StoreWorkspace";
 import { ArrowLeft, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import type { InstagramInbox, InstagramMessage, InstagramThread } from "@/domain/instagramInbox";
@@ -30,13 +31,6 @@ const date = (value: string) =>
     minute: "2-digit",
   });
 const customer = (id: string) => `Cliente · ${id.slice(-6)}`;
-
-async function json<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { cache: "no-store", ...init });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error?.message ?? "No se pudo completar la solicitud");
-  return result;
-}
 
 type Conversation = {
   messages: InstagramMessage[];
@@ -67,6 +61,7 @@ function Thread({
   composer: Composer;
   updateComposer: (update: (current: Composer) => Composer) => void;
 }) {
+  const json = useWorkspaceJson();
   const endpoint = `/api/dashboard/${channel}/inbox`;
   const name = channelName(channel);
   const [conversation, setConversation] = useState<Conversation | null>(null);
@@ -133,7 +128,7 @@ function Thread({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [sender, refresh, endpoint]);
+  }, [sender, refresh, endpoint, json]);
 
   async function older() {
     const last = conversation?.messages.at(-1);
@@ -380,6 +375,7 @@ function Inbox({
   composers: Record<string, Composer>;
   setComposers: Dispatch<SetStateAction<Record<string, Composer>>>;
 }) {
+  const json = useWorkspaceJson();
   const endpoint = `/api/dashboard/${channel}/inbox`;
   const name = channelName(channel);
   const [inbox, setInbox] = useState<InstagramInbox | null>(null);
@@ -446,7 +442,7 @@ function Inbox({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [refresh, endpoint, name, setComposers]);
+  }, [refresh, endpoint, name, setComposers, json]);
   async function more() {
     const last = inbox?.threads.at(-1);
     if (!last || moreBusy) return;

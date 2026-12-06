@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { readPublicJson, publicRequestError } from "@/lib/publicRequestGuard";
@@ -26,7 +26,7 @@ async function connection(seller: string, channel: "instagram" | "whatsapp", sen
   return m.data ? (c.data.id as string) : null;
 }
 export async function GET(request: Request) {
-  const owner = await requireSeller();
+  const owner = await requireStoreAccess(request, "messages.read");
   if (!owner.ok) return apiErrorResponse(owner.code, "Acceso requerido", owner.status);
   const p = new URL(request.url).searchParams,
     channel = p.get("channel"),
@@ -37,10 +37,10 @@ export async function GET(request: Request) {
     const c = await connection(owner.value.id, channel as "instagram" | "whatsapp", sender!);
     if (!c) return apiErrorResponse("NOT_FOUND", "Conversación no disponible", 404);
     const db = getSupabaseAdmin();
-    const [state, history, metrics] = await Promise.all([
+    const [state, history, metrics, members] = await Promise.all([
       db
         .from("conversation_pipeline")
-        .select("stage,note,revision,updated_at")
+        .select("stage,note,revision,updated_at,assigned_to,follow_up_at")
         .eq("seller_id", owner.value.id)
         .eq("channel", channel)
         .eq("connection_id", c)
@@ -48,7 +48,7 @@ export async function GET(request: Request) {
         .maybeSingle(),
       db
         .from("conversation_pipeline_activity")
-        .select("stage,note,revision,created_at")
+        .select("stage,note,revision,created_at,assigned_to,follow_up_at")
         .eq("seller_id", owner.value.id)
         .eq("channel", channel)
         .eq("connection_id", c)
@@ -60,13 +60,24 @@ export async function GET(request: Request) {
         p_channel: channel,
         p_connection: c,
       }),
+      db
+        .from("seller_team_members")
+        .select("user_id,display_email")
+        .eq("seller_id", owner.value.id)
+        .eq("revoked", false)
+        .contains("permissions", ["messages.write"]),
     ]);
-    if (state.error || history.error || metrics.error) throw Error("Storage unavailable");
+    if (state.error || history.error || metrics.error || members.error)
+      throw Error("Storage unavailable");
     return NextResponse.json(
       {
         state: state.data ?? { stage: "inquiry", note: "", revision: 0, updated_at: null },
         history: history.data ?? [],
         metrics: metrics.data,
+        assignees: [
+          { user_id: owner.value.userId, display_email: "Responsable de la tienda" },
+          ...(members.data ?? []),
+        ],
       },
       { headers },
     );
@@ -75,7 +86,7 @@ export async function GET(request: Request) {
   }
 }
 export async function POST(request: Request) {
-  const owner = await requireSeller();
+  const owner = await requireStoreAccess(request, "messages.write");
   if (!owner.ok) return apiErrorResponse(owner.code, "Acceso requerido", owner.status);
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return apiErrorResponse("FORBIDDEN", "Solicitud no permitida", 403);
@@ -89,16 +100,20 @@ export async function POST(request: Request) {
   try {
     const c = await connection(owner.value.id, b.channel, b.sender);
     if (!c) return apiErrorResponse("NOT_FOUND", "Conversación no disponible", 404);
-    const { data, error } = await getSupabaseAdmin().rpc("set_conversation_stage", {
-      p_seller: owner.value.id,
-      p_actor: owner.value.userId,
-      p_channel: b.channel,
-      p_connection: c,
-      p_sender: b.sender,
-      p_revision: b.revision,
-      p_stage: b.stage,
-      p_note: b.note,
-    });
+    const { data, error } = await getSupabaseAdmin().rpc(
+      "assignedTo" in b ? "set_conversation_followup" : "set_conversation_stage",
+      {
+        p_seller: owner.value.id,
+        p_actor: owner.value.actorUserId,
+        p_channel: b.channel,
+        p_connection: c,
+        p_sender: b.sender,
+        p_revision: b.revision,
+        p_stage: b.stage,
+        p_note: b.note,
+        ...("assignedTo" in b ? { p_assignee: b.assignedTo, p_followup: b.followUpAt } : {}),
+      },
+    );
     if (error) throw error;
     if (data === null)
       return apiErrorResponse(

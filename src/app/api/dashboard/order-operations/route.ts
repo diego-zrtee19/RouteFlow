@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { readPublicJson, publicRequestError } from "@/lib/publicRequestGuard";
 import { operationId, parseOperation } from "@/domain/orderOperations";
 const headers = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {
-  const a = await requireSeller();
+  const a = await requireStoreAccess(request, "orders.read");
   if (!a.ok) return apiErrorResponse(a.code, "Acceso requerido", a.status);
   const id = new URL(request.url).searchParams.get("orderId");
   if (!operationId(id)) return apiErrorResponse("VALIDATION_ERROR", "Pedido inválido", 400);
@@ -32,7 +32,7 @@ export async function GET(request: Request) {
       db
         .from("order_return_cases")
         .select(
-          "id,order_item_id,kind,quantity,reason,inspection,state,restocked,revision,created_at",
+          "id,order_item_id,kind,quantity,reason,inspection,state,restocked,revision,created_at,updated_at,requested_by,return_method,return_instructions,buyer_update",
         )
         .eq("seller_id", a.value.id)
         .eq("order_id", id)
@@ -55,11 +55,14 @@ export async function GET(request: Request) {
         cases: cases.data ?? [],
         items: items.data ?? [],
         activity: activity.data ?? [],
+        canManageReturns: a.value.isOwner || a.value.permissions.includes("returns.manage"),
         canDispatch:
+          (a.value.isOwner || a.value.permissions.includes("orders.dispatch")) &&
           o.data.delivery_method !== "shipping" &&
           o.data.payment_status === "SUCCEEDED" &&
           ["PAID", "READY_TO_SHIP"].includes(o.data.status),
         canReturn:
+          (a.value.isOwner || a.value.permissions.includes("returns.manage")) &&
           ["SUCCEEDED", "REFUNDED"].includes(o.data.payment_status) &&
           ["SHIPPED", "DELIVERED", "COMPLETED", "DISPUTED", "REFUNDED"].includes(o.data.status),
         canRestock: o.data.stock_reservation_confirmed && !o.data.stock_released_at,
@@ -71,7 +74,7 @@ export async function GET(request: Request) {
   }
 }
 export async function POST(request: Request) {
-  const a = await requireSeller();
+  const a = await requireStoreAccess(request, "orders.read");
   if (!a.ok) return apiErrorResponse(a.code, "Acceso requerido", a.status);
   if (request.headers.get("origin") !== new URL(request.url).origin)
     return apiErrorResponse("FORBIDDEN", "Solicitud no permitida", 403);
@@ -82,6 +85,11 @@ export async function POST(request: Request) {
     return publicRequestError(e) ?? apiErrorResponse("VALIDATION_ERROR", "Datos inválidos", 400);
   }
   if (!b) return apiErrorResponse("VALIDATION_ERROR", "Revisa los datos y el motivo", 400);
+  if (
+    !a.value.isOwner &&
+    !a.value.permissions.includes(b.action === "dispatch" ? "orders.dispatch" : "returns.manage")
+  )
+    return apiErrorResponse("FORBIDDEN", "No tienes permiso para esta operación", 403);
   try {
     const db = getSupabaseAdmin();
     // Verify order ownership even for case transitions, before resolving the private case.
@@ -97,7 +105,7 @@ export async function POST(request: Request) {
     if (b.action === "dispatch")
       result = await db.rpc("save_local_dispatch", {
         p_seller: a.value.id,
-        p_actor: a.value.userId,
+        p_actor: a.value.actorUserId,
         p_order: b.orderId,
         p_revision: b.revision,
         p_responsible: b.responsible,
@@ -108,7 +116,7 @@ export async function POST(request: Request) {
     else if (b.action === "request")
       result = await db.rpc("create_return_case", {
         p_seller: a.value.id,
-        p_actor: a.value.userId,
+        p_actor: a.value.actorUserId,
         p_order: b.orderId,
         p_item: b.itemId,
         p_client: b.clientId,
@@ -128,7 +136,7 @@ export async function POST(request: Request) {
       if (!c.data) return apiErrorResponse("NOT_FOUND", "Caso no disponible", 404);
       result = await db.rpc("transition_return_case", {
         p_seller: a.value.id,
-        p_actor: a.value.userId,
+        p_actor: a.value.actorUserId,
         p_case: b.caseId,
         p_revision: b.revision,
         p_state: b.state,

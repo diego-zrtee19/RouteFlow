@@ -32,7 +32,7 @@ BEGIN
  BEGIN
   PERFORM public.transition_return_case(s,'other-user',c2,2,'REJECTED','Attack',false);
   RAISE EXCEPTION 'Wrong owner accepted';
- EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'Owner required' THEN RAISE; END IF; END;
+ EXCEPTION WHEN OTHERS THEN IF SQLERRM NOT IN('Owner required','Store permission required') THEN RAISE; END IF; END;
  IF (SELECT payment_status::text FROM public.orders WHERE id=o)<>'SUCCEEDED' THEN RAISE EXCEPTION 'Return changed payment'; END IF;
  IF has_table_privilege('anon','public.order_return_cases','SELECT') THEN RAISE EXCEPTION 'Private cases exposed'; END IF;
 END $$;

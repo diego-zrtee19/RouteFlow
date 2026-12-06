@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import {
@@ -33,7 +33,7 @@ async function sellerConnection(sellerId: string) {
 }
 
 export async function GET(request: Request) {
-  const seller = await requireSeller();
+  const seller = await requireStoreAccess(request, "messages.read");
   if (!seller.ok)
     return apiErrorResponse(seller.code, "Acceso de vendedor requerido", seller.status);
   const params = new URL(request.url).searchParams;
@@ -64,12 +64,15 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           username: connection.display_phone_number,
-          repliesEnabled: Boolean(
-            connection.token_ciphertext &&
-            whatsappKeyConfigured() &&
-            whatsappPhoneAllowed(connection.phone_number_id) &&
-            (!connection.token_expires_at || Date.parse(connection.token_expires_at) > Date.now()),
-          ),
+          repliesEnabled:
+            Boolean(
+              connection.token_ciphertext &&
+              whatsappKeyConfigured() &&
+              whatsappPhoneAllowed(connection.phone_number_id) &&
+              (!connection.token_expires_at ||
+                Date.parse(connection.token_expires_at) > Date.now()),
+            ) &&
+            (seller.value.isOwner || seller.value.permissions.includes("messages.write")),
           threads: (data ?? []).slice(0, 30),
           hasMore: (data ?? []).length > 30,
         },
@@ -112,7 +115,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const seller = await requireSeller();
+  const seller = await requireStoreAccess(request, "messages.write");
   if (!seller.ok)
     return apiErrorResponse(seller.code, "Acceso de vendedor requerido", seller.status);
   if (request.headers.get("origin") !== new URL(request.url).origin)
@@ -241,6 +244,7 @@ export async function POST(request: Request) {
       client_id: body.clientId,
       recipient_id: body.senderId,
       message_text: text,
+      actor_user_id: seller.value.actorUserId,
       ...(body.saleId ? { sale_id: body.saleId } : {}),
     });
     if (reserveError?.code === "23505")

@@ -7,15 +7,33 @@ export type SellerTask = {
   done: boolean;
   revision: number;
   updated_at: string;
+  assigned_to?: string | null;
 };
 export type TaskActivity = {
   id: number;
   task_id: string;
-  action: "created" | "completed" | "reopened";
+  action: "created" | "completed" | "reopened" | "assigned";
   created_at: string;
   revision: number;
 };
 export function parseTask(body: Record<string, unknown>) {
+  if (body.action === "assign") {
+    if (
+      typeof body.taskId !== "string" ||
+      !financeUuid.test(body.taskId) ||
+      !Number.isSafeInteger(body.revision) ||
+      Number(body.revision) < 1 ||
+      (body.assignee !== null &&
+        (typeof body.assignee !== "string" || !/^user_[A-Za-z0-9]{1,150}$/.test(body.assignee)))
+    )
+      return null;
+    return {
+      action: "assign" as const,
+      taskId: body.taskId,
+      revision: Number(body.revision),
+      assignee: body.assignee as string | null,
+    };
+  }
   if (body.action === "state") {
     if (
       typeof body.taskId !== "string" ||

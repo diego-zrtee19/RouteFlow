@@ -3,11 +3,61 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button } from "@/components/ui/Button";
+import { TeamPermissionFields } from "@/components/dashboard/TeamPermissionFields";
+import { teamPermissions, type TeamPermission } from "@/domain/teamPermissions";
 type Data = {
-  members: { user_id: string; role: string; revoked: boolean }[];
-  invites: { id: string; email: string; role: string; status: string; expires_at: string }[];
+  members: {
+    user_id: string;
+    role: string;
+    permissions: TeamPermission[];
+    display_email: string | null;
+    access_revision: number;
+    revoked: boolean;
+  }[];
+  invites: {
+    id: string;
+    email: string;
+    role: string;
+    permissions: TeamPermission[];
+    status: string;
+    expires_at: string;
+  }[];
   activity: { id: number; action: string; subject: string; created_at: string }[];
 };
+function MemberPermissions({
+  member,
+  busy,
+  save,
+}: {
+  member: Data["members"][number];
+  busy: boolean;
+  save: (body: Record<string, unknown>) => Promise<void>;
+}) {
+  const [permissions, setPermissions] = useState(member.permissions);
+  return (
+    <details className="mt-3">
+      <summary className="cursor-pointer text-sm font-medium">Cambiar permisos</summary>
+      <div className="mt-3 space-y-3">
+        <TeamPermissionFields value={permissions} onChange={setPermissions} disabled={busy} />
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={busy}
+          onClick={() =>
+            void save({
+              action: "permissions",
+              target: member.user_id,
+              revision: member.access_revision,
+              permissions,
+            })
+          }
+        >
+          Guardar permisos
+        </Button>
+      </div>
+    </details>
+  );
+}
 const roles: Record<string, string> = {
   support: "Consulta de tareas",
   operations: "Operación de tareas",
@@ -20,6 +70,7 @@ function Team() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("support");
   const [client, setClient] = useState("");
+  const [permissions, setPermissions] = useState<TeamPermission[]>([]);
   async function load() {
     const r = await fetch("/api/dashboard/team", { cache: "no-store" });
     const d = await r.json();
@@ -63,16 +114,17 @@ function Team() {
       <header>
         <h1 className="text-2xl font-semibold">Equipo y accesos</h1>
         <p className="mt-2 text-muted">
-          Invita a personas a colaborar en las tareas de tu tienda. Tu panel de propietario sigue
-          separado.
+          Invita a personas y decide en qué partes de tu tienda pueden colaborar. Tu panel de
+          propietario sigue separado.
         </p>
       </header>
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="font-semibold">Qué permite cada acceso</h2>
         <p className="mt-2 text-sm text-muted">
-          Consulta: ver títulos, detalles y fechas de tareas. Operación: además completarlas.
-          Ninguno permite consultar costos, Stripe, reembolsos, clientes o ajustes. Comparte en las
-          tareas solo la información necesaria para ese equipo.
+          Consulta: ver títulos, detalles y fechas de tareas. Operación: además completarlas. Puedes
+          añadir permisos para pedidos, logística y conversaciones. Ninguno da acceso a costos
+          internos, Stripe, reembolsos de dinero o ajustes. Comparte solo la información necesaria
+          para ese equipo.
         </p>
         <form
           className="mt-4 space-y-4"
@@ -80,7 +132,7 @@ function Team() {
             e.preventDefault();
             const key = client || crypto.randomUUID();
             setClient(key);
-            void send({ action: "invite", email, role, clientId: key });
+            void send({ action: "invite", email, role, permissions, clientId: key });
           }}
         >
           <label className="block text-sm">
@@ -116,6 +168,14 @@ function Team() {
               ))}
             </select>
           </label>
+          <TeamPermissionFields
+            value={permissions}
+            disabled={busy}
+            onChange={(next) => {
+              setPermissions(next);
+              setClient("");
+            }}
+          />
           <Button type="submit" isLoading={busy}>
             Crear invitación
           </Button>
@@ -149,10 +209,22 @@ function Team() {
         )}
         {data?.members.map((m) => (
           <article key={m.user_id} className="rounded-xl border border-line bg-white p-4">
-            <p className="break-all text-sm">Identificador: {m.user_id}</p>
+            <p className="break-all text-sm">{m.display_email ?? "Colaborador"}</p>
             <p className="text-sm text-muted">
               {roles[m.role]} · {m.revoked ? "Revocado" : "Activo"}
             </p>
+            <p className="mt-2 text-xs text-muted">
+              {m.permissions.map((p) => teamPermissions[p]).join(" · ") ||
+                "Sin permisos adicionales"}
+            </p>
+            {!m.revoked && (
+              <MemberPermissions
+                key={`${m.user_id}:${m.access_revision}`}
+                member={m}
+                busy={busy}
+                save={send}
+              />
+            )}
             {!m.revoked && (
               <Button
                 variant="outline"
@@ -174,6 +246,9 @@ function Team() {
         {data?.invites.map((i) => (
           <article key={i.id} className="rounded-xl border border-line bg-white p-4">
             <p className="break-all">{i.email}</p>
+            <p className="text-xs text-muted">
+              {i.permissions.map((p) => teamPermissions[p]).join(" · ") || "Solo tareas"}
+            </p>
             <p className="text-sm text-muted">
               {roles[i.role]} ·{" "}
               {i.status === "ACCEPTED"
@@ -208,6 +283,7 @@ function Team() {
                   accepted: "Invitación aceptada",
                   revoked: "Acceso revocado",
                   cancelled: "Invitación cancelada",
+                  permissions: "Permisos actualizados",
                 }[a.action]
               }{" "}
               · {a.subject} · {new Date(a.created_at).toLocaleString("es-MX")}

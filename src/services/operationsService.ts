@@ -1,4 +1,5 @@
 import { refreshDueTracking } from "@/services/trackingOperations";
+import { refreshAfterSaleTracking } from "@/services/afterSaleShipping";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { notificationMessage, readableNotificationBody } from "@/domain/notificationMessage";
 import { getStripe, isStripeTestMode } from "@/lib/stripe";
@@ -140,10 +141,13 @@ async function executeOperations() {
   if (alertError) throw alertError;
   const tracking = await refreshDueTracking();
   errors.push(...tracking.errors);
+  const afterSales = await refreshAfterSaleTracking();
+  errors.push(...afterSales.errors);
   const notifications = await processNotifications();
   return {
     expired,
     tracking: tracking.refreshed,
+    afterSalesTracking: afterSales.refreshed,
     settled,
     notifications,
     refunds: refunds.recovered,

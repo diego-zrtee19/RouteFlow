@@ -3,6 +3,7 @@ import { requireSeller } from "@/lib/authz";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { readPublicJson, publicRequestError } from "@/lib/publicRequestGuard";
+import { expenseCategories } from "@/domain/financialReport";
 import {
   financeUuid,
   parseFinanceEntry,
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
       db
         .from("seller_finance_entries")
         .select(
-          "id,order_id,kind,method,amount,currency,description,created_at,voided_at,void_reason",
+          "id,order_id,kind,method,amount,currency,description,category,created_at,voided_at,void_reason",
         )
         .eq("seller_id", seller.value.id)
         .gte("created_at", start.toISOString())
@@ -104,6 +105,28 @@ export async function POST(request: Request) {
   }
   try {
     const db = getSupabaseAdmin();
+    if (body.action === "classify") {
+      if (
+        typeof body.id !== "string" ||
+        !financeUuid.test(body.id) ||
+        typeof body.category !== "string" ||
+        !Object.hasOwn(expenseCategories, body.category)
+      )
+        return apiErrorResponse("VALIDATION_ERROR", "Revisa el gasto y la categoría", 400);
+      const { data, error } = await db.rpc("classify_finance_expense", {
+        p_seller: seller.value.id,
+        p_actor: seller.value.userId,
+        p_entry: body.id,
+        p_category: body.category,
+      });
+      if (error || !data)
+        return apiErrorResponse(
+          "CONFLICT",
+          "El gasto no está disponible o ya fue clasificado. Actualiza la lista.",
+          409,
+        );
+      return NextResponse.json({ saved: true }, { headers });
+    }
     if (body.action === "void") {
       if (
         typeof body.id !== "string" ||
@@ -136,17 +159,30 @@ export async function POST(request: Request) {
         "Revisa importe, moneda, pedido y descripción",
         400,
       );
-    const { data, error } = await db.rpc("record_seller_finance_entry", {
-      p_seller: seller.value.id,
-      p_actor: seller.value.userId,
-      p_client: entry.clientId,
-      p_order: entry.orderId,
-      p_kind: entry.kind,
-      p_method: entry.method,
-      p_amount: entry.amount,
-      p_currency: entry.currency,
-      p_description: entry.description,
-    });
+    if (
+      body.category !== undefined &&
+      ((entry.kind === "expense" &&
+        (typeof body.category !== "string" || !Object.hasOwn(expenseCategories, body.category))) ||
+        (entry.kind === "receipt" && body.category !== null))
+    )
+      return apiErrorResponse("VALIDATION_ERROR", "Revisa la categoría del gasto", 400);
+    const { data, error } = await db.rpc(
+      body.category !== undefined
+        ? "record_categorized_finance_entry"
+        : "record_seller_finance_entry",
+      {
+        p_seller: seller.value.id,
+        p_actor: seller.value.userId,
+        p_client: entry.clientId,
+        p_order: entry.orderId,
+        p_kind: entry.kind,
+        p_method: entry.method,
+        p_amount: entry.amount,
+        p_currency: entry.currency,
+        p_description: entry.description,
+        ...(body.category !== undefined ? { p_category: body.category } : {}),
+      },
+    );
     if (error)
       return apiErrorResponse(
         "CONFLICT",

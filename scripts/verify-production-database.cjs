@@ -21,6 +21,13 @@ const privateTables = [
   ["order_local_dispatch", "order_id"],
   ["order_return_cases", "id"],
   ["order_operation_activity", "id"],
+  ["variant_business_costs", "variant_id"],
+  ["variant_cost_history", "id"],
+  ["finance_category_history", "id"],
+  ["order_processor_costs", "order_id"],
+  ["order_replacements", "id"],
+  ["after_sale_shipments", "id"],
+  ["replacement_requests", "client_id"],
 ];
 async function verifyPrivateTables(server, publicClient, log = console.log) {
   for (const [table, column] of privateTables) {

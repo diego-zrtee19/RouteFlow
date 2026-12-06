@@ -9,6 +9,7 @@ export type FinanceEntry = {
   created_at: string;
   voided_at: string | null;
   void_reason: string | null;
+  category?: "merchandise_purchase" | "shipping" | "processing" | "tax" | "other" | null;
 };
 export const financeUuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 export function parseFinanceEntry(body: Record<string, unknown>) {

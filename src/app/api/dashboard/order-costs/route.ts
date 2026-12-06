@@ -9,7 +9,7 @@ export async function GET() {
     const { data, error } = await getSupabaseAdmin()
       .from("orders")
       .select(
-        "id,order_number,amount,platform_fee,shipping_amount,refunded_amount,currency,payment_status,order_merchandise_costs(total_cost,complete,captured_at)",
+        "id,order_number,amount,platform_fee,shipping_amount,refunded_amount,currency,payment_status,order_merchandise_costs(total_cost,complete,captured_at),order_processor_costs(fee_minor,currency,payer,live_mode,checked_at)",
       )
       .eq("seller_id", a.value.id)
       .in("payment_status", ["SUCCEEDED", "REFUNDED"])
@@ -22,6 +22,9 @@ export async function GET() {
           const c = Array.isArray(o.order_merchandise_costs)
             ? o.order_merchandise_costs[0]
             : o.order_merchandise_costs;
+          const fee = Array.isArray(o.order_processor_costs)
+            ? o.order_processor_costs[0]
+            : o.order_processor_costs;
           return {
             id: o.id,
             number: o.order_number,
@@ -32,6 +35,14 @@ export async function GET() {
             refunded: o.payment_status === "REFUNDED" || Number(o.refunded_amount ?? 0) > 0,
             cost: c?.complete && c.total_cost !== null ? Number(c.total_cost) : null,
             capturedAt: c?.captured_at ?? null,
+            processorCost: fee
+              ? {
+                  fee: Number(fee.fee_minor) / 100,
+                  currency: fee.currency,
+                  payer: fee.payer,
+                  testMode: !fee.live_mode,
+                }
+              : null,
           };
         }),
       },

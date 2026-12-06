@@ -6,6 +6,8 @@ import Link from "next/link";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import type { FinanceEntry } from "@/domain/financeLedger";
+import { FinancialReport } from "@/components/dashboard/FinancialReport";
+import { expenseCategories, type ExpenseCategory } from "@/domain/financialReport";
 type Purchase = {
   id: string;
   order_number: string;
@@ -41,6 +43,59 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 const money = (n: number, c: string) =>
   new Intl.NumberFormat("es-MX", { style: "currency", currency: c }).format(n);
 const field = "mt-2 w-full rounded-xl border border-line bg-white p-3";
+function ExpenseClassification({ id, onSaved }: { id: string; onSaved: () => void }) {
+  const [category, setCategory] = useState(""),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  return (
+    <form
+      className="mt-3 space-y-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError("");
+        try {
+          await json("/api/dashboard/finances", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "classify", id, category }),
+          });
+          onSaved();
+        } catch (e) {
+          setError(e instanceof Error ? e.message : "No se pudo clasificar");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label className="block text-sm">
+        Clasificar gasto anterior
+        <select
+          className={field}
+          required
+          value={category}
+          disabled={busy}
+          onChange={(e) => setCategory(e.target.value)}
+        >
+          <option value="">Selecciona la categoría real</option>
+          {Object.entries(expenseCategories).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <Button type="submit" size="sm" variant="secondary" disabled={busy || !category}>
+        Guardar clasificación
+      </Button>
+      {error && (
+        <p role="alert" className="text-sm">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
 function Finances() {
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [data, setData] = useState<Ledger | null>(null);
@@ -54,6 +109,7 @@ function Finances() {
   const [amount, setAmount] = useState("");
   const [currency, setCurrency] = useState("MXN");
   const [description, setDescription] = useState("");
+  const [category, setCategory] = useState("");
   const [clientId, setClientId] = useState("");
   const attemptBody = useRef<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -80,7 +136,7 @@ function Finances() {
   }, [month, refresh]);
   const purchase = data?.orders.find((o) => o.id === orderId);
   const conflicts = data?.orders.filter((o) => o.providerConflict) ?? [];
-  const code = kind === "receipt" ? (purchase?.currency ?? "MXN") : currency;
+  const code = purchase?.currency ?? (kind === "receipt" ? "MXN" : currency);
   const totals = new Map<string, { receipts: number; expenses: number }>();
   for (const entry of data?.entries ?? []) {
     if (entry.voided_at) continue;
@@ -107,10 +163,11 @@ function Finances() {
             clientId: key,
             kind,
             method: kind === "expense" ? "expense" : method,
-            orderId: kind === "receipt" ? orderId : null,
+            orderId: orderId || null,
             amount: Number(amount),
             currency: code,
             description,
+            category: kind === "expense" ? category : null,
           })),
       });
       setAmount("");
@@ -154,8 +211,8 @@ function Finances() {
         <p className="text-sm font-medium text-accent-700">El dinero de tu negocio</p>
         <h1 className="mt-1 text-3xl font-semibold">Cobros y gastos</h1>
         <p className="mt-3 max-w-3xl text-muted">
-          Registra cobros externos a Stripe y gastos. Una anotación no confirma una transferencia,
-          no libera fondos ni cambia inventario.
+          Consulta el resultado de tus ventas y registra cobros externos y gastos. Una anotación no
+          confirma una transferencia, no libera fondos ni cambia inventario.
         </p>
       </header>
       <OrderCostSummary />
@@ -183,6 +240,7 @@ function Finances() {
           Exportar CSV para Excel
         </a>
       </div>
+      <FinancialReport month={month} refresh={refresh} />
       {loading && <p role="status">Consultando movimientos…</p>}
       {error && <p role="alert">{error}</p>}
       {conflicts.length > 0 && (
@@ -297,20 +355,65 @@ function Finances() {
                   </p>
                 </>
               ) : (
-                <label className="block">
-                  Moneda
-                  <select
-                    className={field}
-                    value={currency}
-                    onChange={(e) => {
-                      setCurrency(e.target.value);
-                      changed();
-                    }}
-                  >
-                    <option>MXN</option>
-                    <option>USD</option>
-                  </select>
-                </label>
+                <>
+                  <label className="block">
+                    Vincular gasto a un pedido (opcional)
+                    <select
+                      className={field}
+                      value={orderId}
+                      onChange={(e) => {
+                        setOrderId(e.target.value);
+                        changed();
+                      }}
+                    >
+                      <option value="">Gasto general del negocio</option>
+                      {data?.orders.map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.order_number} · {o.currency}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block">
+                    Categoría
+                    <select
+                      className={field}
+                      value={category}
+                      required
+                      onChange={(e) => {
+                        setCategory(e.target.value);
+                        changed();
+                      }}
+                    >
+                      <option value="">Selecciona la categoría</option>
+                      {Object.entries(expenseCategories).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-xs text-muted">
+                    La compra de inventario ya se reconoce como costo al vender. Registra aquí
+                    únicamente gastos que pagaste tú, para evitar duplicar costos del procesador o
+                    del envío.
+                  </p>
+                  <label className="block">
+                    Moneda
+                    <select
+                      disabled={!!orderId}
+                      className={field}
+                      value={currency}
+                      onChange={(e) => {
+                        setCurrency(e.target.value);
+                        changed();
+                      }}
+                    >
+                      <option>MXN</option>
+                      <option>USD</option>
+                    </select>
+                  </label>
+                </>
               )}
               {kind === "receipt" && purchase && (
                 <p className="text-sm text-muted">
@@ -383,6 +486,16 @@ function Finances() {
                       ? "Efectivo"
                       : "Transferencia declarada"}
                 </p>
+                {entry.kind === "expense" && (
+                  <p className="text-xs text-muted">
+                    {entry.category
+                      ? expenseCategories[entry.category as ExpenseCategory]
+                      : "Pendiente de clasificar"}
+                  </p>
+                )}
+                {entry.kind === "expense" && !entry.category && !entry.voided_at && (
+                  <ExpenseClassification id={entry.id} onSaved={() => setRefresh((n) => n + 1)} />
+                )}
                 {entry.order_id && (
                   <Link
                     className="text-sm text-accent-700 underline"

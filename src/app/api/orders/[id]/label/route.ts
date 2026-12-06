@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { findOrderForSeller } from "@/repositories/orderRepository";
 import { findShipmentByOrder } from "@/repositories/shipmentRepository";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { apiErrorResponse } from "@/lib/apiResponse";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const seller = await requireSeller();
+  const seller = await requireStoreAccess(_req, "orders.read");
   if (!seller.ok) return apiErrorResponse(seller.code, "Seller access required", seller.status);
   const { id } = await params;
   const order = await findOrderForSeller(id, seller.value);

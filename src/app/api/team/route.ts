@@ -17,22 +17,33 @@ export async function GET(req: Request) {
         return apiErrorResponse("VALIDATION_ERROR", "Tienda inválida", 400);
       const member = await db
         .from("seller_team_members")
-        .select("role")
+        .select("role,permissions")
         .eq("seller_id", sellerId)
         .eq("user_id", a.value)
         .eq("revoked", false)
         .maybeSingle();
       if (member.error) throw member.error;
       if (!member.data) return apiErrorResponse("FORBIDDEN", "No tienes acceso a este equipo", 403);
+      const canOperateTasks = member.data.role === "operations";
       const tasks = await db
         .from("seller_tasks")
-        .select("id,title,detail,due_at,done,revision")
+        .select("id,title,detail,due_at,done,revision,assigned_to")
         .eq("seller_id", sellerId)
         .eq("done", false)
         .order("due_at", { ascending: true, nullsFirst: false })
         .limit(50);
       if (tasks.error) throw tasks.error;
-      return NextResponse.json({ role: member.data.role, tasks: tasks.data }, { headers });
+      return NextResponse.json(
+        {
+          role: member.data.role,
+          permissions: member.data.permissions,
+          tasks: (tasks.data ?? []).map((t) => ({
+            ...t,
+            canComplete: canOperateTasks && (!t.assigned_to || t.assigned_to === a.value),
+          })),
+        },
+        { headers },
+      );
     }
     const user = await currentUser();
     if (!user || user.id !== a.value)
@@ -43,14 +54,14 @@ export async function GET(req: Request) {
     const [members, invites] = await Promise.all([
       db
         .from("seller_team_members")
-        .select("seller_id,role,sellers(store_name)")
+        .select("seller_id,role,permissions,sellers(store_name)")
         .eq("user_id", a.value)
         .eq("revoked", false)
         .limit(100),
       emails.length
         ? db
             .from("seller_team_invites")
-            .select("id,role,expires_at,sellers(store_name)")
+            .select("id,role,permissions,expires_at,sellers(store_name)")
             .in("email", emails)
             .eq("status", "PENDING")
             .gt("expires_at", new Date().toISOString())

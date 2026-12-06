@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireSeller, assertSellerOwns } from "@/lib/authz";
+import { assertSellerOwns } from "@/lib/authz";
+import { requireStoreAccess, claimStoreOperation } from "@/lib/storeAccess";
 import { apiErrorResponse, toErrorResponse } from "@/lib/apiResponse";
 import { findOrderForSeller } from "@/repositories/orderRepository";
 import { dispatchOrder } from "@/services/shipmentService";
@@ -25,10 +26,12 @@ const ALLOWED_PROVIDERS: readonly string[] = ["DHL", "FEDEX", "UBER", "MOCK"];
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const auth = await requireSeller();
+  const auth = await requireStoreAccess(req, "orders.dispatch");
   if (!auth.ok) {
     return apiErrorResponse(auth.code, "Seller access required", auth.status);
   }
+  if (req.headers.get("origin") !== new URL(req.url).origin)
+    return apiErrorResponse("FORBIDDEN", "Solicitud no permitida", 403);
 
   const body = (await req.json().catch(() => ({}))) as {
     provider?: unknown;
@@ -74,6 +77,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return apiErrorResponse(owns.code, "Not your order", owns.status);
     }
 
+    await claimStoreOperation(auth.value, order.id, "shipping_requested");
     const shipment = await dispatchOrder(order, auth.value, {
       provider: provider as ShippingProviderType,
       serviceCode,

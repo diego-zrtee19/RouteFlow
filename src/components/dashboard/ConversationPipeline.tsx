@@ -1,12 +1,21 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useWorkspaceFetch, useStoreWorkspace } from "@/components/shared/StoreWorkspace";
 import { Button } from "@/components/ui/Button";
 import { conversationStages } from "@/domain/conversationPipeline";
 type Stage = keyof typeof conversationStages;
 type Data = {
-  state: { stage: Stage; note: string; revision: number; updated_at: string | null };
+  state: {
+    stage: Stage;
+    note: string;
+    revision: number;
+    updated_at: string | null;
+    assigned_to?: string | null;
+    follow_up_at?: string | null;
+  };
   history: { stage: Stage; note: string; revision: number; created_at: string }[];
   metrics: { conversations: number; converted: number };
+  assignees: { user_id: string; display_email: string | null }[];
 };
 export function ConversationPipeline({
   channel,
@@ -15,9 +24,14 @@ export function ConversationPipeline({
   channel: "instagram" | "whatsapp";
   sender: string;
 }) {
+  const workspaceFetch = useWorkspaceFetch();
+  const workspace = useStoreWorkspace();
+  const canEdit = !workspace || workspace.permissions.includes("messages.write");
   const [data, setData] = useState<Data | null>(null),
     [stage, setStage] = useState<Stage>("inquiry"),
     [note, setNote] = useState(""),
+    [assigned, setAssigned] = useState(""),
+    [followup, setFollowup] = useState(""),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [busy, setBusy] = useState(false),
@@ -26,7 +40,7 @@ export function ConversationPipeline({
   const dirtyRef = useRef(false);
   useEffect(() => {
     const abort = new AbortController();
-    fetch(
+    workspaceFetch(
       `/api/dashboard/conversation-pipeline?channel=${channel}&sender=${encodeURIComponent(sender)}`,
       { cache: "no-store", signal: abort.signal },
     )
@@ -34,10 +48,19 @@ export function ConversationPipeline({
         const d = await r.json();
         if (!r.ok) throw Error(d.error?.message ?? "No se pudo cargar");
         if (!abort.signal.aborted) {
-          setData(d);
           if (!dirtyRef.current) {
+            setData(d);
             setStage(d.state.stage);
             setNote(d.state.note);
+            setAssigned(d.state.assigned_to ?? "");
+            const date = d.state.follow_up_at ? new Date(d.state.follow_up_at) : null;
+            setFollowup(
+              date
+                ? new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+                    .toISOString()
+                    .slice(0, 16)
+                : "",
+            );
           }
           setError("");
         }
@@ -46,17 +69,25 @@ export function ConversationPipeline({
         if (!abort.signal.aborted) setError(e.message);
       });
     return () => abort.abort();
-  }, [channel, sender, refresh]);
+  }, [channel, sender, refresh, workspaceFetch]);
   async function save() {
     if (!data || busy) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const r = await fetch("/api/dashboard/conversation-pipeline", {
+      const r = await workspaceFetch("/api/dashboard/conversation-pipeline", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ channel, sender, stage, note, revision: data.state.revision }),
+        body: JSON.stringify({
+          channel,
+          sender,
+          stage,
+          note,
+          revision: data.state.revision,
+          assignedTo: assigned || null,
+          followUpAt: followup ? new Date(followup).toISOString() : null,
+        }),
       });
       const d = await r.json();
       if (!r.ok) throw Error(d.error?.message ?? "No se pudo guardar");
@@ -85,7 +116,7 @@ export function ConversationPipeline({
           <Button
             variant="ghost"
             size="sm"
-            disabled={busy}
+            disabled={busy || !canEdit}
             onClick={() => setRefresh((n) => n + 1)}
           >
             Consultar versión actual
@@ -99,7 +130,7 @@ export function ConversationPipeline({
             <select
               className="mt-1 block w-full rounded-lg border border-line bg-white p-2"
               value={stage}
-              disabled={busy}
+              disabled={busy || !canEdit}
               onChange={(e) => {
                 dirtyRef.current = true;
                 setDirty(true);
@@ -121,7 +152,7 @@ export function ConversationPipeline({
               maxLength={1000}
               rows={2}
               value={note}
-              disabled={busy}
+              disabled={busy || !canEdit}
               onChange={(e) => {
                 dirtyRef.current = true;
                 setDirty(true);
@@ -130,9 +161,52 @@ export function ConversationPipeline({
               }}
             />
           </label>
-          <Button size="sm" disabled={busy || !dirty} onClick={save}>
+          <Button size="sm" disabled={busy || !dirty || !canEdit} onClick={save}>
             {busy ? "Guardando…" : "Guardar seguimiento"}
           </Button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+              Responsable
+              <select
+                value={assigned}
+                disabled={busy || !canEdit}
+                className="mt-1 w-full rounded-lg border border-line bg-white p-2"
+                onChange={(e) => {
+                  setAssigned(e.target.value);
+                  dirtyRef.current = true;
+                  setDirty(true);
+                }}
+              >
+                <option value="">Sin asignar</option>
+                {assigned && !data.assignees.some((a) => a.user_id === assigned) && (
+                  <option value={assigned}>Acceso ya no disponible · reasignar</option>
+                )}
+                {data.assignees.map((a) => (
+                  <option key={a.user_id} value={a.user_id}>
+                    {a.display_email ?? "Integrante del equipo"}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block text-sm">
+              Próximo seguimiento (tu hora local)
+              <input
+                type="datetime-local"
+                value={followup}
+                disabled={busy || !canEdit}
+                className="mt-1 w-full rounded-lg border border-line bg-white p-2"
+                onChange={(e) => {
+                  setFollowup(e.target.value);
+                  dirtyRef.current = true;
+                  setDirty(true);
+                }}
+              />
+            </label>
+          </div>
+          <p className="text-xs text-muted">
+            El seguimiento organiza el trabajo del equipo; no envía mensajes automáticamente ni
+            amplía la ventana de respuesta de Meta.
+          </p>
           {notice && (
             <p role="status" className="text-sm">
               {notice}
@@ -142,6 +216,18 @@ export function ConversationPipeline({
             <p className="text-xs text-muted">
               Borrador sin guardar. Consultar la versión actual conserva lo que escribiste; revisa
               el historial antes de guardar.
+              <button
+                type="button"
+                className="ml-2 underline"
+                disabled={busy}
+                onClick={() => {
+                  dirtyRef.current = false;
+                  setDirty(false);
+                  setRefresh((n) => n + 1);
+                }}
+              >
+                Descartar borrador y cargar versión guardada
+              </button>
             </p>
           )}
           <p className="text-xs text-muted">

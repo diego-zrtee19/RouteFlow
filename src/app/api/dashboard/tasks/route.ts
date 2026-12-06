@@ -10,8 +10,8 @@ export async function GET() {
   if (!seller.ok) return apiErrorResponse(seller.code, "Acceso requerido", seller.status);
   try {
     const db = getSupabaseAdmin();
-    const columns = "id,title,detail,due_at,done,revision,updated_at";
-    const [open, completed, activity] = await Promise.all([
+    const columns = "id,title,detail,due_at,done,revision,updated_at,assigned_to";
+    const [open, completed, activity, members] = await Promise.all([
       db
         .from("seller_tasks")
         .select(columns, { count: "exact" })
@@ -36,14 +36,25 @@ export async function GET() {
         .order("created_at", { ascending: false })
         .order("id", { ascending: false })
         .limit(20),
+      db
+        .from("seller_team_members")
+        .select("user_id,display_email")
+        .eq("seller_id", seller.value.id)
+        .eq("revoked", false)
+        .eq("role", "operations"),
     ]);
-    if (open.error || completed.error || activity.error) throw Error("Task storage unavailable");
+    if (open.error || completed.error || activity.error || members.error)
+      throw Error("Task storage unavailable");
     return NextResponse.json(
       {
         tasks: open.data ?? [],
         completed: completed.data ?? [],
         openCount: open.count ?? 0,
         activity: activity.data ?? [],
+        assignees: [
+          { user_id: seller.value.userId, display_email: "Yo (responsable de la tienda)" },
+          ...(members.data ?? []),
+        ],
       },
       { headers },
     );
@@ -70,6 +81,22 @@ export async function POST(request: Request) {
     return apiErrorResponse("VALIDATION_ERROR", "Revisa la tarea, su fecha y el intento", 400);
   try {
     const db = getSupabaseAdmin();
+    if (body.action === "assign") {
+      const result = await db.rpc("assign_seller_task", {
+        p_seller: seller.value.id,
+        p_actor: seller.value.userId,
+        p_task: body.taskId,
+        p_revision: body.revision,
+        p_assignee: body.assignee,
+      });
+      if (result.error || result.data === null)
+        return apiErrorResponse(
+          "CONFLICT",
+          "La tarea o el acceso cambió. Actualiza antes de asignar.",
+          409,
+        );
+      return NextResponse.json({ revision: result.data }, { headers });
+    }
     if (body.action === "state") {
       const { data, error } = await db.rpc("set_seller_task_done", {
         p_seller: seller.value.id,

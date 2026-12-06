@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { listOrdersForSeller, findOrderForSeller } from "@/services/orderService";
 import { toSellerOrderView } from "@/domain/dto";
@@ -63,7 +63,7 @@ async function shipmentsForOrders(orderIds: string[]) {
  * seller's orders, including other buyers' email, phone and address.
  */
 export async function GET(req: NextRequest) {
-  const auth = await requireSeller();
+  const auth = await requireStoreAccess(req, "orders.read");
   if (!auth.ok) {
     return apiErrorResponse(auth.code, "Seller access required", auth.status);
   }
@@ -90,10 +90,14 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         order: {
           ...toSellerOrderView(order, shipments.get(order.id) ?? null),
-          finance: {
-            platformFee: order.platformFee,
-            settlementStatus: settlement?.settlement_status ?? "PENDING",
-          },
+          ...(auth.value.isOwner
+            ? {
+                finance: {
+                  platformFee: order.platformFee,
+                  settlementStatus: settlement?.settlement_status ?? "PENDING",
+                },
+              }
+            : {}),
         },
       });
     }

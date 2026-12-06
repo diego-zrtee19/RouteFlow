@@ -1,0 +1,32 @@
+BEGIN;
+SET LOCAL ROLE service_role;
+DO $$
+DECLARE s uuid;p uuid;a uuid;b uuid;o uuid;i uuid;entry uuid;retry uuid;key uuid:=gen_random_uuid();actor text:='cost_owner_'||gen_random_uuid();r integer;
+BEGIN
+ INSERT INTO public.sellers(user_id,store_username,store_name) VALUES(actor,'vc_'||replace(gen_random_uuid()::text,'-',''),'Financial fixture') RETURNING id INTO s;
+ INSERT INTO public.products(seller_id,title,price,currency,stock) VALUES(s,'Variant cost fixture',100,'MXN',8) RETURNING id INTO p;
+ INSERT INTO public.product_business_details(product_id,seller_id,sku,unit_cost,condition,low_stock_threshold) VALUES(p,s,'VARIANT',20,'new',1);
+ INSERT INTO public.product_variants(product_id,label,stock) VALUES(p,'A',4) RETURNING id INTO a;
+ INSERT INTO public.product_variants(product_id,label,stock) VALUES(p,'B',4) RETURNING id INTO b;
+ r:=public.set_variant_business_cost(s,actor,a,key,0,30);
+ IF r<>1 OR public.set_variant_business_cost(s,actor,a,key,0,30)<>1 THEN RAISE EXCEPTION 'Variant retry failed';END IF;
+ IF public.set_variant_business_cost(s,actor,a,gen_random_uuid(),0,25) IS NOT NULL THEN RAISE EXCEPTION 'Stale cost accepted';END IF;
+ PERFORM public.set_variant_business_cost(s,actor,b,gen_random_uuid(),0,50);
+ INSERT INTO public.orders(order_number,seller_id,buyer_name,buyer_email,buyer_phone,shipping_address,amount,buyer_token_hash) VALUES('VC-'||gen_random_uuid(),s,'Fixture','fixture@example.invalid','000','{}',300,repeat('a',64)) RETURNING id INTO o;
+ INSERT INTO public.order_items(order_id,product_id,variant_id,title,unit_price,quantity,line_total) VALUES(o,p,a,'A',100,2,200),(o,p,b,'B',100,1,100);
+ UPDATE public.orders SET payment_status='SUCCEEDED',status='PAID' WHERE id=o;
+ IF NOT EXISTS(SELECT 1 FROM public.order_merchandise_costs WHERE order_id=o AND complete AND total_cost=110 AND jsonb_array_length(lines)=2) THEN RAISE EXCEPTION 'Variant snapshot incorrect';END IF;
+ PERFORM public.set_variant_business_cost(s,actor,a,gen_random_uuid(),1,NULL);
+ UPDATE public.orders SET payment_status='SUCCEEDED' WHERE id=o;
+ IF (SELECT total_cost FROM public.order_merchandise_costs WHERE order_id=o)<>110 THEN RAISE EXCEPTION 'Historical variant cost rewritten';END IF;
+ key:=gen_random_uuid();
+ entry:=public.record_categorized_finance_entry(s,actor,key,o,'expense','expense',10,'MXN','Shipping fixture','shipping');
+ retry:=public.record_categorized_finance_entry(s,actor,key,o,'expense','expense',10,'MXN','Shipping fixture','shipping');
+ IF retry<>entry OR (SELECT count(*) FROM public.finance_category_history WHERE entry_id=entry)<>1 THEN RAISE EXCEPTION 'Expense retry duplicated';END IF;
+ BEGIN PERFORM public.record_categorized_finance_entry(s,actor,key,o,'expense','expense',10,'MXN','Shipping fixture','other');RAISE EXCEPTION 'Changed category accepted';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'Changed category retry' THEN RAISE;END IF;END;
+ entry:=public.record_seller_finance_entry(s,actor,gen_random_uuid(),NULL,'expense','expense',20,'MXN','Legacy fixture');
+ IF NOT public.classify_finance_expense(s,actor,entry,'merchandise_purchase') OR public.classify_finance_expense(s,actor,entry,'other') THEN RAISE EXCEPTION 'Classification not controlled';END IF;
+ IF has_table_privilege('anon','public.variant_business_costs','SELECT') OR has_table_privilege('authenticated','public.order_processor_costs','SELECT') THEN RAISE EXCEPTION 'Private financial data exposed';END IF;
+END $$;
+SELECT 'PASS: service-role variant cost freeze, retry, revision and expense categorization' AS verification;
+ROLLBACK;

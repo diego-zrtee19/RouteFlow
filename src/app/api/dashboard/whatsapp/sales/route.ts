@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { validateCartLines } from "@/domain/catalogCart";
@@ -36,7 +36,7 @@ async function conversation(sellerId: string, sender: string) {
 }
 
 export async function GET(request: Request) {
-  const seller = await requireSeller();
+  const seller = await requireStoreAccess(request, "messages.read");
   if (!seller.ok)
     return apiErrorResponse(seller.code, "Acceso de vendedor requerido", seller.status);
   const sender = new URL(request.url).searchParams.get("sender") ?? "";
@@ -120,7 +120,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const seller = await requireSeller();
+  const seller = await requireStoreAccess(request, "sales.manage");
   if (!seller.ok)
     return apiErrorResponse(seller.code, "Acceso de vendedor requerido", seller.status);
   if (request.headers.get("origin") !== new URL(request.url).origin)
@@ -205,6 +205,7 @@ export async function POST(request: Request) {
       .insert({
         public_id: randomBytes(32).toString("hex"),
         seller_id: seller.value.id,
+        created_by: seller.value.actorUserId,
         whatsapp_connection_id: connectionId,
         channel: "whatsapp",
         sender_id: sender,

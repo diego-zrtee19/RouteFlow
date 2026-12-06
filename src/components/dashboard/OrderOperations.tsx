@@ -2,9 +2,18 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import Link from "next/link";
+import {
+  useWorkspaceFetch,
+  useWorkspaceJson,
+  useStoreWorkspace,
+} from "@/components/shared/StoreWorkspace";
 import { Button } from "@/components/ui/Button";
 import type { Operation } from "@/domain/orderOperations";
-type ReturnCase = {
+import type { AfterSaleCase } from "@/domain/afterSales";
+import { ReturnInstructions } from "./ReturnInstructions";
+import { OrderReplacements } from "@/components/shared/OrderReplacements";
+import { AfterSaleShipping } from "@/components/shared/AfterSaleShipping";
+type ReturnCase = AfterSaleCase & {
   id: string;
   order_item_id: string;
   kind: "return" | "exchange";
@@ -27,6 +36,7 @@ type Data = {
   cases: ReturnCase[];
   items: { id: string; title: string; quantity: number }[];
   canDispatch: boolean;
+  canManageReturns: boolean;
   canReturn: boolean;
   canRestock: boolean;
   activity: { id: string; action: string; detail: Record<string, unknown>; created_at: string }[];
@@ -39,14 +49,14 @@ const states: Record<string, string> = {
   CLOSED: "Cerrado",
   REJECTED: "No autorizado",
 };
-async function post(body: Operation) {
-  const r = await fetch("/api/dashboard/order-operations", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const d = await r.json();
-  if (!r.ok) throw Error(d.error?.message ?? "No se pudo guardar");
+function useOperationPost() {
+  const json = useWorkspaceJson();
+  return (body: Operation) =>
+    json("/api/dashboard/order-operations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
 }
 function DispatchForm({
   orderId,
@@ -59,6 +69,7 @@ function DispatchForm({
   editable: boolean;
   onSaved: () => void;
 }) {
+  const post = useOperationPost();
   const [responsible, setResponsible] = useState(initial?.responsible ?? ""),
     [planned, setPlanned] = useState(() => {
       if (!initial) return "";
@@ -165,19 +176,23 @@ function CaseActions({
   c,
   canRestock,
   onSaved,
+  allowed,
 }: {
+  allowed: boolean;
   orderId: string;
   c: ReturnCase;
   canRestock: boolean;
   onSaved: () => void;
 }) {
+  const post = useOperationPost();
   const [inspection, setInspection] = useState(""),
     [restock, setRestock] = useState(false),
     [received, setReceived] = useState(false),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
-  const options =
-    c.state === "REQUESTED"
+  const options = !allowed
+    ? []
+    : c.state === "REQUESTED"
       ? ["APPROVED", "REJECTED"]
       : c.state === "APPROVED"
         ? ["RECEIVED", "REJECTED"]
@@ -282,6 +297,9 @@ function CaseActions({
   );
 }
 function Operations({ orderId }: { orderId: string }) {
+  const workspaceFetch = useWorkspaceFetch();
+  const post = useOperationPost();
+  const workspace = useStoreWorkspace();
   const [data, setData] = useState<Data | null>(null),
     [error, setError] = useState(""),
     [refresh, setRefresh] = useState(0),
@@ -295,7 +313,7 @@ function Operations({ orderId }: { orderId: string }) {
   const reload = () => setRefresh((n) => n + 1);
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/dashboard/order-operations?orderId=${orderId}`, {
+    workspaceFetch(`/api/dashboard/order-operations?orderId=${orderId}`, {
       cache: "no-store",
       signal: controller.signal,
     })
@@ -311,7 +329,7 @@ function Operations({ orderId }: { orderId: string }) {
         if (!controller.signal.aborted) setError(e.message);
       });
     return () => controller.abort();
-  }, [orderId, refresh]);
+  }, [orderId, refresh, workspaceFetch]);
   return (
     <details className="rounded-2xl border border-line bg-white p-5 sm:p-6 space-y-4">
       <summary className="cursor-pointer text-lg font-semibold">
@@ -319,15 +337,17 @@ function Operations({ orderId }: { orderId: string }) {
       </summary>
       <p className="text-sm text-muted">
         Gestión interna del vendedor. No cambia el estado del pago ni ejecuta reembolsos. Los
-        acuerdos con el comprador se atienden en el caso de ayuda existente; un cambio requiere una
-        nueva venta acordada para el artículo de reemplazo.
+        acuerdos y las respuestas al comprador se guardan en cada caso. Un reemplazo se vincula a la
+        compra original y no representa otra venta pagada.
       </p>
-      <Link
-        href={`/dashboard/disputes#case-order-${orderId}`}
-        className="text-sm font-medium text-accent-700 underline"
-      >
-        Ver atención al comprador
-      </Link>
+      {!workspace && (
+        <Link
+          href={`/dashboard/disputes#case-order-${orderId}`}
+          className="text-sm font-medium text-accent-700 underline"
+        >
+          Ver atención al comprador
+        </Link>
+      )}
       {error && (
         <p role="alert" className="text-sm">
           {error}
@@ -463,6 +483,28 @@ function Operations({ orderId }: { orderId: string }) {
             )}
             {data.cases.map((c) => (
               <article key={c.id} className="rounded-xl border border-line p-4 space-y-3">
+                {data.canManageReturns && (
+                  <ReturnInstructions orderId={orderId} current={c} onSaved={reload} />
+                )}
+                {c.return_method === "shipping" && (
+                  <AfterSaleShipping
+                    orderId={orderId}
+                    entityId={c.id}
+                    kind="return"
+                    audience="seller"
+                    enabled={data.canManageReturns && c.state === "APPROVED"}
+                  />
+                )}
+                {c.kind === "exchange" && (
+                  <OrderReplacements
+                    orderId={orderId}
+                    audience="seller"
+                    caseId={c.id}
+                    canReserve={data.canManageReturns && c.state === "RECEIVED"}
+                    canDispatch={!workspace || workspace.permissions.includes("orders.dispatch")}
+                    onChanged={reload}
+                  />
+                )}
                 <h4 className="font-semibold text-sm">
                   {c.kind === "exchange" ? "Cambio" : "Devolución"} · {states[c.state]}
                 </h4>
@@ -474,6 +516,7 @@ function Operations({ orderId }: { orderId: string }) {
                 <CaseActions
                   orderId={orderId}
                   c={c}
+                  allowed={data.canManageReturns}
                   canRestock={data.canRestock}
                   onSaved={reload}
                 />

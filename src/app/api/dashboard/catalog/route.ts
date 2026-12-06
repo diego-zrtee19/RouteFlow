@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSeller } from "@/lib/authz";
+import { requireStoreAccess } from "@/lib/storeAccess";
 import { apiErrorResponse } from "@/lib/apiResponse";
 import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
 import { generatePublicId } from "@/lib/buyerToken";
@@ -36,8 +37,8 @@ interface CreateProductBody {
  * SECURITY: previously used `resolveSellerFromSession()` (fallback to
  * `sellers[0]`), so any authenticated user saw the demo seller's catalog.
  */
-export async function GET() {
-  const auth = await requireSeller();
+export async function GET(request: Request) {
+  const auth = await requireStoreAccess(request, "sales.manage");
   if (!auth.ok) {
     return apiErrorResponse(auth.code, "Seller access required", auth.status);
   }

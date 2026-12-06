@@ -8,6 +8,7 @@ type TaskData = {
   completed: SellerTask[];
   openCount: number;
   activity: TaskActivity[];
+  assignees: { user_id: string; display_email: string | null }[];
 };
 const endpoint = "/api/dashboard/tasks";
 class TaskRequestError extends Error {
@@ -225,6 +226,48 @@ function TaskPanel() {
               <li key={task.id} className="flex flex-wrap items-start justify-between gap-3 py-4">
                 <div className="min-w-0 flex-1">
                   <h3 className="break-words font-semibold">{task.title}</h3>
+                  <label className="mt-2 block text-sm">
+                    Responsable
+                    <select
+                      className="ml-2 max-w-full rounded-lg border border-line p-2"
+                      disabled={busy}
+                      value={task.assigned_to ?? ""}
+                      onChange={async (e) => {
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await call({
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                              action: "assign",
+                              taskId: task.id,
+                              revision: task.revision,
+                              assignee: e.target.value || null,
+                            }),
+                          });
+                          await load();
+                        } catch (e) {
+                          setError(e instanceof Error ? e.message : "No se pudo asignar");
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      <option value="">Sin asignar</option>
+                      {task.assigned_to &&
+                        !data.assignees.some((a) => a.user_id === task.assigned_to) && (
+                          <option value={task.assigned_to}>
+                            Acceso ya no disponible · reasignar
+                          </option>
+                        )}
+                      {data.assignees.map((a) => (
+                        <option key={a.user_id} value={a.user_id}>
+                          {a.display_email ?? "Integrante del equipo"}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   {task.detail && (
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">
                       {task.detail}
@@ -297,7 +340,14 @@ function TaskPanel() {
               {data.activity.map((a) => (
                 <li key={a.id} className="py-2 text-xs text-muted">
                   {visible.find((t) => t.id === a.task_id)?.title ?? "Tarea fuera de esta lista"} ·{" "}
-                  {{ created: "Creada", completed: "Completada", reopened: "Reabierta" }[a.action]}{" "}
+                  {
+                    {
+                      created: "Creada",
+                      completed: "Completada",
+                      reopened: "Reabierta",
+                      assigned: "Responsable actualizado",
+                    }[a.action]
+                  }{" "}
                   · {new Date(a.created_at).toLocaleString("es-MX")}
                 </li>
               ))}

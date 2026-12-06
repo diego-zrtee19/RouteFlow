@@ -4,6 +4,7 @@ import { useAuth } from "@clerk/nextjs";
 import { DashboardLayout } from "@/components/dashboard/DashboardLayout";
 import { MessageInbox, type MessagingChannel } from "@/components/dashboard/MessageInbox";
 import { buttonStyles } from "@/components/ui/Button";
+import { FollowupQueue } from "@/components/dashboard/FollowupQueue";
 function Messages() {
   const [channel, setChannel] = useState<MessagingChannel>("instagram");
   useEffect(() => {
@@ -44,6 +45,7 @@ function Messages() {
         ))}
       </nav>
       <MessageInbox channel={channel} />
+      <FollowupQueue key={channel} channel={channel} />
     </>
   );
 }
