@@ -36,16 +36,16 @@ export async function GET(request: Request) {
       ids.length
         ? db
             .from("seller_finance_entries")
-            .select("order_id,amount,currency,category")
+            .select("order_id,amount,currency,category", { count: "exact" })
             .eq("seller_id", a.value.id)
             .eq("kind", "expense")
             .is("voided_at", null)
             .in("order_id", ids)
             .limit(5001)
-        : Promise.resolve({ data: [], error: null }),
+        : Promise.resolve({ data: [], error: null, count: 0 }),
       db
         .from("seller_finance_entries")
-        .select("order_id,amount,currency,category")
+        .select("order_id,amount,currency,category", { count: "exact" })
         .eq("seller_id", a.value.id)
         .eq("kind", "expense")
         .is("voided_at", null)
@@ -56,7 +56,13 @@ export async function GET(request: Request) {
     ]);
     if (linked.error || overhead.error) throw Error("Expenses unavailable");
     const truncated =
-      raw.length > 500 || (linked.data ?? []).length > 5000 || (overhead.data ?? []).length > 5000;
+      raw.length > 500 ||
+      (linked.data ?? []).length > 5000 ||
+      (overhead.data ?? []).length > 5000 ||
+      linked.count === null ||
+      overhead.count === null ||
+      linked.count > (linked.data ?? []).length ||
+      overhead.count > (overhead.data ?? []).length;
     const orders: ReportOrder[] = raw.slice(0, 500).map((o) => ({
       id: o.id,
       order_number: o.order_number,

@@ -14,7 +14,7 @@ Las tareas admiten responsable, revisión e historial. Un colaborador de operaci
 
 `src/domain/financialReport.ts` contiene el cálculo independiente de la interfaz. El costo por variante sustituye al costo base cuando existe; un valor vacío hereda el costo base y cero significa costo conocido de cero. El pago captura el costo de ese momento; cambiarlo después no modifica ventas anteriores.
 
-El reporte mensual selecciona ventas por `paid_at` en UTC y distingue monedas. Descuenta mercancía consumida y gastos registrados. Una compra de inventario no se descuenta de nuevo como gasto cuando su costo ya está en la mercancía. La mercancía devuelta solo se acredita cuando fue inspeccionada y repuesta. Un reemplazo consume mercancía sin crear otra venta. Los costos desconocidos, gastos sin clasificar y consultas truncadas impiden mostrar un resultado completo.
+El reporte mensual selecciona ventas por `paid_at` en UTC y distingue monedas. Descuenta mercancía consumida y gastos registrados. Una compra de inventario no se descuenta de nuevo como gasto cuando su costo ya está en la mercancía. La mercancía devuelta solo se acredita cuando fue inspeccionada y repuesta. Un reemplazo consume mercancía sin crear otra venta. Los costos desconocidos, gastos sin clasificar y consultas truncadas impiden mostrar un resultado completo. El número exacto de gastos se compara con los registros recibidos para detectar también límites de filas impuestos por la base de datos.
 
 El resultado puede cambiar si después se devuelve mercancía o se registra un gasto vinculado a esa venta. Es un resultado según los registros, no utilidad neta ni cálculo fiscal. Los cobros manuales siguen separados: registrar un ingreso no confirma un pago en Stripe.
 
@@ -36,7 +36,7 @@ La dirección y el paquete se comprueban antes de cotizar; la confirmación mues
 
 ## Verificación y límites
 
-Build de producción local completado; ESLint, formato y comprobación de rutas del repositorio aprobados. Suite de aplicación: 416 pruebas en 60 archivos. Herramientas de preparación y respaldos: 13 pruebas. Caché y detección de errores de estilo: 8 pruebas. Las seis verificaciones SQL de equipo, costos, posventa, asignaciones, operación anterior y etapas pasaron en desarrollo con fixtures revertidos. Las migraciones locales conservan las versiones del historial remoto para evitar reaplicarlas como si fueran nuevas.
+Build de producción local completado; ESLint, formato y comprobación de rutas del repositorio aprobados. Suite de aplicación: 419 pruebas en 61 archivos. Herramientas de preparación y respaldos: 13 pruebas. Caché y detección de errores de estilo: 8 pruebas. Las seis verificaciones SQL de equipo, costos, posventa, asignaciones, operación anterior y etapas pasaron en desarrollo con fixtures revertidos. Las migraciones locales conservan las versiones del historial remoto para evitar reaplicarlas como si fueran nuevas.
 
 Pruebas SQL reproducibles, con datos sintéticos y `ROLLBACK`:
 

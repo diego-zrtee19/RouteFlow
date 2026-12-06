@@ -60,7 +60,7 @@ export function FinancialReport({ month, refresh }: { month: string; refresh: nu
       )}
       {data?.truncated && (
         <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">
-          El periodo supera 500 ventas o 5000 gastos. Esta vista es parcial; no se muestra un
+          No se recibieron todos los registros del periodo. Esta vista es parcial; no se muestra un
           resultado total ni se exporta un archivo incompleto.
         </p>
       )}
