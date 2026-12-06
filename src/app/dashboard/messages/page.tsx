@@ -44,8 +44,8 @@ function Messages() {
           </button>
         ))}
       </nav>
-      <MessageInbox channel={channel} />
       <FollowupQueue key={channel} channel={channel} />
+      <MessageInbox channel={channel} />
     </>
   );
 }

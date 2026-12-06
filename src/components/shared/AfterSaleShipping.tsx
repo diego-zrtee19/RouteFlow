@@ -78,6 +78,13 @@ export function AfterSaleShipping({
       });
     return () => c.abort();
   }, [request, entityId, kind, refresh]);
+  useEffect(() => {
+    if (audience !== "buyer") return;
+    const timer = setInterval(() => {
+      if (document.visibilityState !== "hidden") setRefresh((n) => n + 1);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, [audience]);
   async function send(action: "quote" | "create") {
     if (busy) return;
     setBusy(true);

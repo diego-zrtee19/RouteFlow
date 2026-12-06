@@ -302,6 +302,11 @@ export function OrderReplacements({
             </form>
           </details>
         )}
+      {(visible.length > 0 || error) && (
+        <Button variant="ghost" size="sm" disabled={busy} onClick={() => setRefresh((n) => n + 1)}>
+          Consultar estado del reemplazo
+        </Button>
+      )}
     </div>
   );
 }
