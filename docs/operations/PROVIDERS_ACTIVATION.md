@@ -57,6 +57,14 @@ Actualmente faltan conexión y Docker. La contraseña de la base la introdujo
 el propietario: configurar ROUTEFLOW_PRODUCTION_DATABASE_URL únicamente en
 el archivo local ignorado .env.production.local; no enviarla por chat.
 
+Se comprobó en Connect → Direct → Session pooler que Production ofrece conexión
+IPv4 sin contratar el complemento de IP dedicada. La URI mostrada incluye un
+marcador de contraseña; copiarla sin sustituirlo no configura el acceso. El
+propietario debe completar la contraseña existente únicamente en su archivo
+privado. No se restableció ninguna credencial. El script rechaza marcadores,
+otros proyectos, hosts ajenos, parámetros de redirección y el pooler transaccional.
+El diagnóstico valida el destino, pero no demuestra que la contraseña autentique.
+
 Cuando esos requisitos estén disponibles, production:backup genera roles,
 esquema y datos con la CLI oficial. Conservar el respaldo incompleto si falla.
 `npm run production:backup:verify -- RUTA_ABSOLUTA_DE_LA_CARPETA` valida proyecto,

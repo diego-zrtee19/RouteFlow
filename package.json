@@ -30,7 +30,7 @@
     "repository:check": "node scripts/check-repository.cjs",
     "predev:fresh": "node scripts/prepare-next-cache.cjs --dev --reset",
     "dev:fresh": "next dev",
-    "test:scripts": "node --test tests/backup-artifact.test.cjs tests/production-plan.test.cjs tests/production-services.test.cjs tests/production-database.test.cjs tests/storage-backup.test.cjs"
+    "test:scripts": "node --test tests/backup-artifact.test.cjs tests/backup-connection.test.cjs tests/production-plan.test.cjs tests/production-services.test.cjs tests/production-database.test.cjs tests/storage-backup.test.cjs"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.9.2",
