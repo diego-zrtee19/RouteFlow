@@ -3,7 +3,46 @@
 El Preview permanece en Stripe TEST, FedEx sandbox y correo de vista previa.
 El propietario pidió preparar lo posible sin pagos ni envíos reales. No se
 compró dominio ni se contrató un plan. Supabase Production está separado y
-vacío, pero aún no hay aplicación LIVE verificada.
+sin pedidos ni pagos, pero aún no hay aplicación LIVE verificada.
+
+## Respaldo verificado el 9 de diciembre de 2026
+
+El propietario restableció la contraseña y actualizó su archivo privado local.
+La conexión Session pooler autenticó correctamente mediante una consulta de
+solo lectura. Production usa PostgreSQL 17.11 y mantiene cero pedidos y pagos;
+su esquema actual contiene 18 tablas, 11 políticas y 22 funciones en `public`.
+Esto no corresponde todavía al esquema completo de la V2.
+
+Se creó un respaldo lógico real: `roles.sql` (358 bytes), `schema.sql`
+(86 422 bytes) y `data.sql` (17 137 bytes). Los tres archivos pasaron la
+verificación independiente de proyecto, tamaño y SHA-256. Se conservan con
+manifiesto bajo `.routeflow-data/production-backups`, ignorados por Git.
+Los intentos anteriores fallidos conservan manifiestos incompletos; no usarlos.
+No se aplicaron migraciones ni se restauró sobre la base activa.
+
+Se emplearon las herramientas portables oficiales de PostgreSQL 18.7, con
+checksum del paquete y firma de EnterpriseDB comprobados. La CLI Supabase 3.3.0
+generó los planes con una contraseña ficticia y `--dry-run`; se retiraron sus
+asignaciones de conexión y se suministró la conexión real solo al proceso de
+exportación, con `default_transaction_read_only=on`. Para Windows se corrigió
+la opción generada `--quote-all-identifier` a `--quote-all-identifiers` y se
+ejecutaron archivos Bash en vez de pasar código multilínea por argumentos.
+El ejecutor de esta operación queda en el archivo privado
+`.routeflow-data/run-native-backup.cjs`; el comando npm convencional todavía
+requiere Docker. No se instaló un servicio ni se cambió el PATH del sistema.
+
+También se actualizó y verificó el inventario de Storage: tres buckets y cero
+objetos. No acredita recuperación de archivos, porque no había ninguno.
+La integridad del respaldo SQL tampoco acredita restauración. Solo existen
+los proyectos Development y Production; no hay destino Supabase aislado
+configurado. El PostgreSQL portable por sí solo no reproduce las extensiones
+Supabase de origen (`pg_cron`, `pg_net`, `supabase_vault`). La prueba completa
+requiere preparar un entorno Supabase separado compatible, sin reutilizar
+ninguno de los proyectos activos como destino. No contratar recursos para ello
+sin revisar costo y autorización. Las claves raíz de Vault, configuraciones de
+proveedores y personalizaciones de esquemas administrados necesitan su revisión
+independiente según la guía oficial; no afirmar que este respaldo cubre todo el
+servicio. Los respaldos locales aún necesitan una copia independiente protegida.
 
 ## Revisión del 6 de diciembre de 2026
 
@@ -53,8 +92,10 @@ production:verify:database, y completar el recorrido del entorno destino.
 
 `npm run production:backup:check` informa si están disponibles la referencia
 Production, la conexión Postgres y Docker para el runtime pg_dump de Supabase.
-Actualmente faltan conexión y Docker. La contraseña de la base la introdujo
-el propietario: configurar ROUTEFLOW_PRODUCTION_DATABASE_URL únicamente en
+La conexión autenticada ya está configurada; Docker sigue pendiente para ese
+comando convencional. La exportación portable realizada se documenta arriba.
+La contraseña de la base la introduce el propietario: configurar
+ROUTEFLOW_PRODUCTION_DATABASE_URL únicamente en
 el archivo local ignorado .env.production.local; no enviarla por chat.
 
 Se comprobó en Connect → Direct → Session pooler que Production ofrece conexión
