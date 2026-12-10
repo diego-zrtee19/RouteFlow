@@ -98,16 +98,34 @@ function prepareRestore(directory, sourceRef, targetRef) {
   const manifest = JSON.parse(fs.readFileSync(path.join(directory, "manifest.json"), "utf8"));
   if (manifest.complete !== true) throw Error("El respaldo no está marcado como completo");
   const converted = convertCopy(fs.readFileSync(path.join(directory, "data.sql"), "utf8"));
+  const roles = fs.readFileSync(path.join(directory, "roles.sql"), "utf8");
+  // Supabase's postgres role cannot alter the platform-owned supabase_admin role.
+  // Leave platform role settings to the target instance; never change the backup.
+  const managedSettings = /^ALTER ROLE "supabase_admin" SET .*;\r?$/gm;
+  const managedRoleSettingsOmitted = [...roles.matchAll(managedSettings)].length;
+  const portableRoles = roles.replace(managedSettings, "-- Platform-managed role setting omitted.");
+  // A fresh Supabase instance may grant anon/authenticated access by default.
+  // Clear those destination defaults before CREATE; replay the source defaults
+  // from schema.sql afterwards so revoked source rights cannot reappear.
+  const resetDefaults = [];
+  for (const scope of ["", " IN SCHEMA public"]) {
+    for (const type of ["TABLES", "SEQUENCES", "FUNCTIONS"]) {
+      resetDefaults.push(
+        `ALTER DEFAULT PRIVILEGES FOR ROLE postgres${scope} REVOKE ALL ON ${type} FROM anon, authenticated, service_role;`,
+      );
+    }
+  }
   const sql = [
     "-- PRIVATE RESTORE TEST ONLY. Target: " + targetRef,
     "BEGIN;",
     "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('public','private','routeflow_operations') AND c.relkind IN ('r','p','v','m','S') AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid=c.oid AND d.deptype='e')) THEN RAISE EXCEPTION 'Empty isolated database required'; END IF; END $$;",
-    fs.readFileSync(path.join(directory, "roles.sql"), "utf8"),
+    ...resetDefaults,
+    portableRoles,
     fs.readFileSync(path.join(directory, "schema.sql"), "utf8"),
     "SET LOCAL session_replication_role = replica;",
     converted.sql,
     // Jobs must be inactive before the transaction is visible to the scheduler.
-    "UPDATE cron.job SET active = false;",
+    "SELECT cron.alter_job(job_id := jobid, active := false) FROM cron.job WHERE active;",
     "COMMIT;",
   ].join("\n\n");
   return {
@@ -121,6 +139,7 @@ function prepareRestore(directory, sourceRef, targetRef) {
       tables: converted.tables,
       copiedRows: converted.tables.reduce((sum, table) => sum + table.rows, 0),
       schedulerDisabledBeforeCommit: true,
+      managedRoleSettingsOmitted,
       backupFiles: manifest.files,
     },
   };

@@ -5,6 +5,50 @@ El propietario pidió preparar lo posible sin pagos ni envíos reales. No se
 compró dominio ni se contrató un plan. Supabase Production está separado y
 sin pedidos ni pagos, pero aún no hay aplicación LIVE verificada.
 
+## Restauración aislada completada el 10 de diciembre de 2026
+
+Con autorización de Diego y cotización de $0 mensuales, se pausó temporalmente
+Production para liberar uno de los dos espacios activos de Free. Se creó
+`RouteFlow Restore Test` (`poxvophmtiebcuoiqojr`) en la organización RouteFlow y
+se comprobó que no contenía tablas de aplicación ni buckets. Se restauró allí
+el respaldo de Production: 19 tablas de aplicación (incluidos los esquemas
+privados), 24 funciones, 11 políticas y los tres registros de buckets.
+
+Se compararon columnas, restricciones, índices, enumeraciones, políticas,
+conteos, huellas de datos, definiciones de funciones y permisos. Coinciden con
+el inventario del origen. Se comprobó además que los permisos de objetos y los
+permisos predeterminados coincidieran con Production después de reactivarla.
+Los ACL implícitos se normalizaron a sus permisos efectivos para la comparación.
+
+El ensayo detectó y corrigió diferencias de restauración, sin modificar los
+archivos SQL originales: un ajuste de `supabase_admin` no se puede aplicar como
+postgres; pg_cron se administra mediante `cron.alter_job`, no mediante UPDATE
+directo; los permisos predeterminados de la instancia nueva no deben volver a
+conceder derechos que el origen revocó. El preparador ahora limpia esos defaults
+antes de crear objetos y luego reproduce los del respaldo. También se
+reconstruyeron los saltos de línea CRLF de 23 cuerpos de función, verificando
+su hash contra el catálogo original; el restante coincidía directamente.
+
+Nueve comprobaciones SQL pasaron en una transacción que terminó en ROLLBACK:
+reserva y stock, rechazo de importe incorrecto, pago/pedido atómicos, pago
+duplicado, generación privada del NIP, restricciones anónimas, rechazo del NIP
+incorrecto, entrega correcta sin transferencia y entrega repetida sin duplicar
+eventos. No se llamó a Stripe ni a transportistas. Después quedaron cero
+vendedores, pedidos y pagos de prueba y cero tareas activas en la copia.
+
+Estado final verificado: Production y Development `ACTIVE_HEALTHY`; Restore Test
+`INACTIVE`. El inventario de Production después de reactivarla coincidió con el
+anterior a la pausa. No se eliminó ningún proyecto ni se contrató un plan. La
+evidencia privada y sus checksums se guardaron junto a los tres archivos SQL del
+respaldo, en `restoration-evidence.json`, `restoration-summary.json` y
+`source-inventory.json`, fuera de Git. Las 28 pruebas locales de scripts pasaron.
+
+Este resultado acredita recuperación de la base actual respaldada, no despliegue
+de la V2 ni aprobación comercial. Storage no tenía archivos: solo se recuperaron
+los metadatos de sus buckets, sin prueba de recuperación de fotos o documentos.
+Credenciales, acuerdos y configuración de servicios LIVE siguen pendientes. El
+respaldo aún necesita una copia independiente protegida.
+
 ## Respaldo verificado el 9 de diciembre de 2026
 
 El propietario restableció la contraseña y actualizó su archivo privado local.
@@ -63,9 +107,9 @@ La organización RouteFlow sigue en Free, con ambos proyectos activos. La consul
 de costo cotizó un proyecto de prueba en $0 mensuales, pero no libera el límite
 de dos proyectos activos. Se solicitó autorización para pausar temporalmente
 Production, crear la prueba en esa organización, restaurar y comparar, pausar la
-prueba y reactivar Production. La solicitud queda pendiente; no se pausó ni creó
-ningún proyecto. Development debe permanecer activo. Como alternativa local,
-este equipo aún no tiene Docker ni WSL instalados.
+prueba y reactivar Production. Diego autorizó el procedimiento; su ejecución y
+resultado se documentan en la sección del 10 de diciembre. Development permaneció
+activo. Como alternativa local, este equipo aún no tiene Docker ni WSL instalados.
 
 ## Revisión del 6 de diciembre de 2026
 

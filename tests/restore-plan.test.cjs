@@ -16,7 +16,8 @@ test("restore plan verifies files, guards before writes and disables jobs before
   const folder = fs.mkdtempSync(path.join(root, "restore-plan-test-"));
   const source = "aaaaaaaaaaaaaaaaaaaa";
   const files = Object.entries({
-    "roles.sql": "-- Fixture only, never a real backup.\nRESET ALL;\n-- roles fixture\n",
+    "roles.sql":
+      '-- Fixture only, never a real backup.\nRESET ALL;\nALTER ROLE "supabase_admin" SET "statement_timeout" TO \'0\';\n',
     "schema.sql": "-- Fixture only, never a real backup.\nCREATE TABLE fixture(id text);\n",
     "data.sql":
       '-- Fixture only, never a real backup.\nCOPY "public"."fixture" ("id") FROM stdin;\nfirst\n\\.\n',
@@ -35,11 +36,22 @@ test("restore plan verifies files, guards before writes and disables jobs before
   assert.equal(result.manifest.remoteExecuted, false);
   assert.equal(result.manifest.restorationVerified, false);
   assert.equal(result.manifest.copiedRows, 1);
+  assert.equal(result.manifest.managedRoleSettingsOmitted, 1);
+  assert.doesNotMatch(result.sql, /^ALTER ROLE "supabase_admin"/m);
+  assert.match(
+    result.sql,
+    /ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE ALL ON FUNCTIONS FROM anon, authenticated, service_role/,
+  );
+  assert.ok(
+    result.sql.indexOf("IN SCHEMA public REVOKE ALL ON TABLES") <
+      result.sql.indexOf("CREATE TABLE fixture"),
+  );
   assert.ok(
     result.sql.indexOf("Empty isolated database required") < result.sql.indexOf("RESET ALL;"),
   );
   assert.ok(
-    result.sql.indexOf("UPDATE cron.job SET active = false;") < result.sql.lastIndexOf("COMMIT;"),
+    result.sql.indexOf("SELECT cron.alter_job(job_id := jobid, active := false)") <
+      result.sql.lastIndexOf("COMMIT;"),
   );
   assert.equal(result.sql.match(/^BEGIN;$/gm).length, 1);
   assert.equal(result.sql.match(/^COMMIT;$/gm).length, 1);
