@@ -44,6 +44,29 @@ proveedores y personalizaciones de esquemas administrados necesitan su revisión
 independiente según la guía oficial; no afirmar que este respaldo cubre todo el
 servicio. Los respaldos locales aún necesitan una copia independiente protegida.
 
+## Preparación del ensayo aislado
+
+El módulo `scripts/prepare-restore-test.cjs` verifica los checksums originales,
+rechaza Development/Production como destino y genera SQL para una base vacía.
+Conserva las 52 secciones COPY del respaldo como inventario y convierte sus
+tres filas de Storage a valores INSERT escapados. El plan incluye transacción,
+validación de base vacía y desactivación de cron antes de commit. Es preparación
+local: las cinco pruebas nuevas y las 28 pruebas totales de scripts no acreditan
+que una restauración remota haya ocurrido.
+
+Se capturó un inventario privado del origen para comparar: 19 tablas y 24
+funciones al incluir `private` y `routeflow_operations`, 11 políticas, cero filas
+de aplicación, tres buckets, cero políticas personalizadas de Storage, cero
+secretos en Vault y cero tareas cron. Los archivos de comparación no están en Git.
+
+La organización RouteFlow sigue en Free, con ambos proyectos activos. La consulta
+de costo cotizó un proyecto de prueba en $0 mensuales, pero no libera el límite
+de dos proyectos activos. Se solicitó autorización para pausar temporalmente
+Production, crear la prueba en esa organización, restaurar y comparar, pausar la
+prueba y reactivar Production. La solicitud queda pendiente; no se pausó ni creó
+ningún proyecto. Development debe permanecer activo. Como alternativa local,
+este equipo aún no tiene Docker ni WSL instalados.
+
 ## Revisión del 6 de diciembre de 2026
 
 Se consultó el inventario de Vercel sin descifrar valores. Production tiene Supabase e integración Stripe, pero no aparecen configuraciones de Clerk, FedEx ni Resend para ese entorno. Una integración Stripe instalada no acredita activación LIVE ni autorización del modelo comercial. El verificador local confirma pendientes los servicios reales; ahora también comprueba, sin modificarla, que Clerk corresponda a una instancia Production.

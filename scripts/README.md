@@ -9,6 +9,7 @@ Ejecuta los comandos desde la raíz. `package.json` es la fuente de los comandos
 - `check-repository.cjs`: comprueba enlaces de las guías de entrada y rutas privadas/generadas en Git; está incluido en `npm run check`. No sustituye un análisis del contenido de secretos.
 - `env-checker.js`: diagnóstico de configuración; revisa su salida antes de compartirla.
 - `verify-backup-artifact.cjs`: comprueba un respaldo existente; no demuestra por sí mismo una restauración ni cobertura de Storage.
+- `prepare-restore-test.cjs`: módulo de preparación sin conexión. Valida el respaldo y el destino aislado, convierte COPY a valores SQL escapados y genera una transacción con verificación de base vacía y cron desactivado antes del commit. No crea proyectos ni ejecuta SQL; el destino debe cotejarse con el proyecto de prueba autorizado al ejecutar. Nunca dirigir el plan a Development o Production. Sus pruebas usan archivos ficticios y no acreditan recuperación real.
 
 Los comandos `format:check`, `lint`, `typecheck`, `test`, `test:cache` y `test:scripts` son las verificaciones locales agrupadas en `npm run check`. No requieren secretos de producción.
 
